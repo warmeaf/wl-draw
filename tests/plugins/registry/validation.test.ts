@@ -125,21 +125,24 @@ describe('PluginRegistry - validatePlugin', () => {
       ['1.0.1', false],
       ['2.0.0', false],
       ['1.1.0', false],
-    ])('should correctly compare versions: plugin minCoreVersion %s (compatible with core 1.0.0: %s)', (minCoreVersion, shouldBeCompatible) => {
-      const plugin = createMockPlugin('version-test-plugin', {
-        metadata: {
-          version: '1.0.0',
-          minCoreVersion,
-        },
-      })
-      const result = pluginRegistry.validatePlugin(plugin)
-      if (shouldBeCompatible) {
-        expect(result.valid).toBe(true)
-      } else {
-        expect(result.valid).toBe(false)
-        expect(result.errors.some((e) => e.includes('core version'))).toBe(true)
+    ])(
+      'should correctly compare versions: plugin minCoreVersion %s (compatible with core 1.0.0: %s)',
+      (minCoreVersion, shouldBeCompatible) => {
+        const plugin = createMockPlugin('version-test-plugin', {
+          metadata: {
+            version: '1.0.0',
+            minCoreVersion,
+          },
+        })
+        const result = pluginRegistry.validatePlugin(plugin)
+        if (shouldBeCompatible) {
+          expect(result.valid).toBe(true)
+        } else {
+          expect(result.valid).toBe(false)
+          expect(result.errors.some((e) => e.includes('core version'))).toBe(true)
+        }
       }
-    })
+    )
 
     it('should reject plugin with missing dependencies', () => {
       const plugin = TestPlugins.withDependencies('test-plugin', ['missing-plugin'])

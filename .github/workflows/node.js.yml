@@ -36,7 +36,16 @@ jobs:
           cache-dependency-path: 'pnpm-lock.yaml'
 
       - name: Install dependencies
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint and format
+        run: pnpm check:ci
+
+      - name: Run tests
+        run: pnpm exec vitest run
+
+      - name: Audit production dependencies
+        run: pnpm audit --prod
 
       - name: Build project
         run: pnpm build

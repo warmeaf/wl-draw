@@ -59,7 +59,7 @@ export interface PluginEventMap {
    * Emitted when a drawing object is created.
    *
    * Triggered: When a new drawing object (rect, circle, line, etc.) is created on the canvas
-   * Payload: { id: string; type: CanvasObject['type']; element: LeaferElement }
+   * Payload: { id: string; type: CanvasObjectType; element: LeaferElement }
    *
    * @example
    * ```typescript
@@ -104,7 +104,7 @@ export interface PluginEventMap {
    * Emitted when a drawing object is modified.
    *
    * Triggered: When properties of a drawing object are changed (position, size, style, etc.)
-   * Payload: { id: string; type: CanvasObject['type']; changes: Record<string, unknown> }
+   * Payload: { id: string; type: CanvasObjectType; changes: Record<string, unknown> }
    *
    * @example
    * ```typescript

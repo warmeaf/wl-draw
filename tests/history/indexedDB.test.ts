@@ -28,11 +28,11 @@ describe('planSnapshotWrites', () => {
     ])
 
     expect(plan.deletes).toEqual(['snapshots'])
-    expect(plan.puts.map((entry) => entry.key)).toEqual(['snapshot:0:a', 'snapshot:1:b'])
+    expect(plan.puts.map((entry) => entry.key)).toEqual(['snapshot:a', 'snapshot:b'])
   })
 
   it('only writes new or changed entries', () => {
-    const existing = new Set(['snapshot:0:a', 'snapshot:1:b'])
+    const existing = new Set(['snapshot:a', 'snapshot:b'])
     const plan = planSnapshotWrites(existing, [
       createSnapshot('a'),
       createSnapshot('b'),
@@ -40,18 +40,18 @@ describe('planSnapshotWrites', () => {
     ])
 
     expect(plan.deletes).toEqual([])
-    expect(plan.puts.map((entry) => entry.key)).toEqual(['snapshot:2:c'])
+    expect(plan.puts.map((entry) => entry.key)).toEqual(['snapshot:c'])
 
     const changed = planSnapshotWrites(existing, [createSnapshot('a2'), createSnapshot('b')])
-    expect(changed.deletes).toEqual(['snapshot:0:a'])
-    expect(changed.puts.map((entry) => entry.key)).toEqual(['snapshot:0:a2'])
+    expect(changed.deletes).toEqual(['snapshot:a'])
+    expect(changed.puts.map((entry) => entry.key)).toEqual(['snapshot:a2'])
   })
 
   it('deletes entries removed by an undo branch', () => {
-    const existing = new Set(['snapshot:0:a', 'snapshot:1:b', 'snapshot:2:c'])
+    const existing = new Set(['snapshot:a', 'snapshot:b', 'snapshot:c'])
     const plan = planSnapshotWrites(existing, [createSnapshot('a'), createSnapshot('b')])
 
-    expect(plan.deletes).toEqual(['snapshot:2:c'])
+    expect(plan.deletes).toEqual(['snapshot:c'])
     expect(plan.puts).toEqual([])
   })
 })

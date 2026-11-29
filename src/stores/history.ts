@@ -11,6 +11,7 @@ export const useHistoryStore = defineStore('history', {
   state: () => ({
     snapshots: [] as HistorySnapshot[],
     currentIndex: -1,
+    persistenceError: null as string | null,
   }),
 
   getters: {
@@ -67,6 +68,10 @@ export const useHistoryStore = defineStore('history', {
     clearHistory() {
       this.snapshots = []
       this.currentIndex = -1
+    },
+
+    setPersistenceError(message: string | null) {
+      this.persistenceError = message
     },
   },
 })

@@ -17,7 +17,6 @@ const SNAPSHOT_KEY_PREFIX = 'snapshot:'
 interface StoredSnapshot {
   key: string
   snapshot: HistorySnapshot
-  index: number
   exportedAt: string
 }
 
@@ -34,10 +33,9 @@ export function planSnapshotWrites(
   existingKeys: ReadonlySet<string>,
   snapshots: readonly HistorySnapshot[]
 ): SnapshotWritePlan {
-  const desired: StoredSnapshot[] = snapshots.map((snapshot, index) => ({
-    key: `${SNAPSHOT_KEY_PREFIX}${index}:${snapshot.metadata.exportedAt}`,
+  const desired: StoredSnapshot[] = snapshots.map((snapshot) => ({
+    key: `${SNAPSHOT_KEY_PREFIX}${snapshot.metadata.exportedAt}`,
     snapshot,
-    index,
     exportedAt: snapshot.metadata.exportedAt,
   }))
   const desiredKeys = new Set(desired.map((entry) => entry.key))
@@ -112,13 +110,14 @@ function isStoredSnapshot(value: unknown): value is StoredSnapshot {
   return (
     typeof value.key === 'string' &&
     value.key.startsWith(SNAPSHOT_KEY_PREFIX) &&
-    typeof value.index === 'number' &&
     typeof value.exportedAt === 'string' &&
     isRecord(value.snapshot)
   )
 }
 
-export async function saveSnapshots(snapshots: HistorySnapshot[]): Promise<void> {
+let writeQueue: Promise<void> = Promise.resolve()
+
+async function saveSnapshotsNow(snapshots: HistorySnapshot[]): Promise<void> {
   const db = await openDatabase()
   try {
     const existingKeys = new Set(await readAllKeys(db))
@@ -157,13 +156,26 @@ export async function saveSnapshots(snapshots: HistorySnapshot[]): Promise<void>
   }
 }
 
+export function saveSnapshots(snapshots: HistorySnapshot[]): Promise<void> {
+  const run = () => {
+    if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+      return navigator.locks.request('wl-draw-history', () => saveSnapshotsNow(snapshots))
+    }
+    return saveSnapshotsNow(snapshots)
+  }
+
+  const next = writeQueue.then(run, run)
+  writeQueue = next.catch(() => {})
+  return next
+}
+
 export async function loadSnapshots(): Promise<HistorySnapshot[]> {
   const db = await openDatabase()
   try {
     const records = await readAllRecords(db)
     const storedSnapshots = records
       .filter(isStoredSnapshot)
-      .sort((left, right) => left.index - right.index)
+      .sort((left, right) => left.exportedAt.localeCompare(right.exportedAt))
       .map((record) => record.snapshot)
 
     if (storedSnapshots.length > 0) {

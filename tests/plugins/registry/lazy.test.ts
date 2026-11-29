@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { pluginRegistry } from '@/plugins/registry'
-import type { PluginMetadataInfo } from '@/plugins/types'
+import type { PluginMetadataInfo, ToolPlugin } from '@/plugins/types'
 import { createMockLazyPluginLoader, createMockPlugin } from '../../utils/mockPlugin'
 import { setupPluginRegistry } from '../../utils/testHelpers'
 
@@ -38,6 +38,30 @@ describe('PluginRegistry - Lazy Loading', () => {
       expect(result2?.id).toBe('lazy-plugin')
       expect(result3?.id).toBe('lazy-plugin')
       expect(loader).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not resurrect a plugin unregistered during its load', async () => {
+      let resolveLoader: ((plugin: ToolPlugin) => void) | undefined
+      const loader = () =>
+        new Promise<ToolPlugin>((resolve) => {
+          resolveLoader = resolve
+        })
+      const metadata: PluginMetadataInfo = {
+        id: 'cancelled-plugin',
+        name: 'Cancelled Plugin',
+        type: 'cancelled-plugin',
+        metadata: { version: '1.0.0' },
+      }
+
+      await pluginRegistry.register(loader, metadata)
+      const loading = pluginRegistry.get('cancelled-plugin')
+
+      expect(await pluginRegistry.unregister('cancelled-plugin')).toBe(true)
+      resolveLoader?.(createMockPlugin('cancelled-plugin'))
+
+      await expect(loading).rejects.toThrow('unregistered while loading')
+      expect(pluginRegistry.has('cancelled-plugin')).toBe(false)
+      expect(pluginRegistry.getPluginMetadata('cancelled-plugin')).toBeUndefined()
     })
 
     it('should automatically load plugin dependencies', async () => {

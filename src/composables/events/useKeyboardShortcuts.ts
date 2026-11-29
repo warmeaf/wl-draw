@@ -16,6 +16,7 @@ import { useCanvasStore } from '@/stores/canvas'
 import type { ToolType } from '@/types'
 import { isValidToolType } from '@/types'
 import { errorHandler } from '@/utils/errorHandler'
+import { isEditableKeyboardEvent } from '@/utils/keyboard'
 
 const SPACE_KEY_CODE = 'Space'
 
@@ -74,16 +75,6 @@ export function useKeyboardShortcuts(
 
   const shortcutMapping = ref(createShortcutMapping())
 
-  function isEditableTarget(event: KeyboardEvent): boolean {
-    const target = event.target as HTMLElement | null
-    if (!target) return false
-    return (
-      target.tagName === 'INPUT' ||
-      target.tagName === 'TEXTAREA' ||
-      Boolean(target.isContentEditable)
-    )
-  }
-
   function handleSpaceKeyDown() {
     store.enablePanWithSpace()
   }
@@ -129,7 +120,7 @@ export function useKeyboardShortcuts(
   }
 
   async function handleKeyDown(event: KeyboardEvent) {
-    if (isEditableTarget(event)) {
+    if (isEditableKeyboardEvent(event)) {
       return
     }
 

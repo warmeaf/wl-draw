@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
+import { canvasSession } from '@/canvas/session'
 import type { useCanvasMode } from '@/composables/tool/useCanvasMode'
 import type { DrawingState } from '@/composables/tool/useToolInstance'
 import { useToolSwitch } from '@/composables/tool/useToolSwitch'
@@ -168,5 +169,50 @@ describe('useToolSwitch', () => {
 
     expect(store.currentTool).toBe('rect')
     expect(instances.get('rect')?.onDeactivate).not.toHaveBeenCalled()
+  })
+
+  it('only activates the latest tool when switches overlap', async () => {
+    await startSwitcherAndWaitForInitialTool()
+    const store = useCanvasStore()
+    let resolveRect: ((instance: ToolInstance | null) => void) | undefined
+
+    getToolInstance.mockImplementation(
+      (type: string) =>
+        new Promise<ToolInstance | null>((resolve) => {
+          if (type === 'rect') {
+            resolveRect = resolve
+            return
+          }
+          resolve(instances.get(type) ?? null)
+        })
+    )
+
+    store.setTool('rect')
+    await vi.waitFor(() => {
+      expect(getToolInstance).toHaveBeenCalledWith('rect')
+    })
+
+    store.setTool('circle')
+    resolveRect?.(instances.get('rect') ?? null)
+
+    await vi.waitFor(() => {
+      expect(store.currentTool).toBe('circle')
+      expect(instances.get('circle')?.onActivate).toHaveBeenCalled()
+    })
+
+    expect(instances.get('rect')?.onActivate).not.toHaveBeenCalled()
+  })
+
+  it('discards an in-progress draft when switching tools', async () => {
+    const { drawingState } = await startSwitcherAndWaitForInitialTool()
+    const discard = vi.spyOn(canvasSession, 'discardElement').mockImplementation(() => {})
+    drawingState.currentElement.value = { innerId: 42 } as never
+
+    useCanvasStore().setTool('rect')
+
+    await vi.waitFor(() => {
+      expect(discard).toHaveBeenCalled()
+    })
+    expect(drawingState.currentElement.value).toBeNull()
   })
 })

@@ -3,6 +3,7 @@
  */
 
 import { watch } from 'vue'
+import { canvasSession } from '@/canvas/session'
 import { TOOL_TYPES } from '@/constants'
 import { pluginEventBus } from '@/plugins/events'
 import { pluginRegistry } from '@/plugins/registry'
@@ -181,68 +182,108 @@ export function useToolSwitch(
   elementPopover?: ReturnType<typeof import('../state/useElementPopover').useElementPopover>
 ) {
   const store = useCanvasStore()
+  let activeTool: ToolType | null = null
   let previousToolInstance: ToolInstance | null = null
-  let isRevertingTool = false
+  let switchQueue: Promise<void> = Promise.resolve()
 
-  function revertToTool(tool: ToolType): void {
-    isRevertingTool = true
-    store.setTool(tool)
+  function discardDraft(): void {
+    const draft = drawingState.currentElement.value
+    if (!draft) {
+      return
+    }
+
+    try {
+      canvasSession.discardElement(draft)
+    } catch (error) {
+      handleErrorWithContext('Failed to discard the in-progress element', error, {
+        operation: 'discardDraft',
+      })
+    } finally {
+      drawingState.currentElement.value = null
+    }
+  }
+
+  function revertToActive(requested: ToolType): void {
+    if (activeTool && store.currentTool === requested) {
+      store.setTool(activeTool)
+    }
+  }
+
+  async function performSwitch(newTool: ToolType): Promise<void> {
+    if (newTool === activeTool) {
+      return
+    }
+
+    // A newer request may already be in the store; skip stale queue entries.
+    if (store.currentTool !== newTool) {
+      return
+    }
+
+    const oldTool = activeTool
+    try {
+      if (oldTool) {
+        const canSwitch = await checkToolSwitchPermission(oldTool, newTool)
+        if (!canSwitch) {
+          revertToActive(newTool)
+          return
+        }
+      }
+
+      const newToolInstance = await getNewToolInstance(newTool, getToolInstance)
+      if (!newToolInstance) {
+        revertToActive(newTool)
+        return
+      }
+
+      if (store.currentTool !== newTool) {
+        return
+      }
+
+      if (oldTool) {
+        await deactivatePreviousTool(oldTool, previousToolInstance)
+        previousToolInstance = null
+        activeTool = null
+      }
+
+      discardDraft()
+      drawingState.resetState()
+
+      await configureCanvasForTool(newTool, canvasMode)
+
+      await activateNewToolPlugin(newTool)
+
+      if (oldTool) {
+        await emitToolSwitchEvents(oldTool, newTool)
+      }
+
+      activateToolInstance(newTool, newToolInstance)
+
+      previousToolInstance = newToolInstance
+      activeTool = newTool
+
+      hidePopoverIfPanTool(newTool, elementPopover)
+    } catch (error) {
+      revertToActive(newTool)
+      handleErrorWithContext(
+        `Unexpected error during tool switch from "${oldTool || 'none'}" to "${newTool}"`,
+        error,
+        { from: oldTool, to: newTool, operation: 'toolSwitch' }
+      )
+    }
   }
 
   watch(
     () => store.currentTool as ToolType,
-    async (newTool, oldTool) => {
-      if (isRevertingTool) {
-        isRevertingTool = false
-        return
-      }
-
-      try {
-        if (oldTool) {
-          const canSwitch = await checkToolSwitchPermission(oldTool, newTool)
-          if (!canSwitch) {
-            revertToTool(oldTool)
-            return
-          }
-        }
-
-        const newToolInstance = await getNewToolInstance(newTool, getToolInstance)
-        if (!newToolInstance) {
-          if (oldTool) {
-            revertToTool(oldTool)
-          }
-          return
-        }
-
-        if (oldTool) {
-          await deactivatePreviousTool(oldTool, previousToolInstance)
-        }
-
-        drawingState.resetState()
-
-        await configureCanvasForTool(newTool, canvasMode)
-
-        await activateNewToolPlugin(newTool)
-
-        if (oldTool) {
-          await emitToolSwitchEvents(oldTool, newTool)
-        }
-
-        activateToolInstance(newTool, newToolInstance)
-
-        previousToolInstance = newToolInstance
-
-        hidePopoverIfPanTool(newTool, elementPopover)
-      } catch (error) {
-        if (oldTool) {
-          revertToTool(oldTool)
-        }
-        handleErrorWithContext(
-          `Unexpected error during tool switch from "${oldTool || 'none'}" to "${newTool}"`,
-          error,
-          { from: oldTool, to: newTool, operation: 'toolSwitch' }
-        )
-      }
+    (newTool) => {
+      const requestedTool = newTool
+      switchQueue = switchQueue
+        .then(() => performSwitch(requestedTool))
+        .catch((error) => {
+          handleErrorWithContext('Tool switch queue failed', error, {
+            toolType: requestedTool,
+            operation: 'toolSwitchQueue',
+          })
+        })
     },
     { immediate: true }
   )

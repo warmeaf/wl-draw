@@ -39,6 +39,7 @@ class PluginRegistry {
     Array<{ pluginId: string; handler: HookHandler | HookInterceptor }>
   >()
   private pluginStates = new Map<string, PluginState>()
+  private cancelledPlugins = new Set<string>()
   private revision = ref(0)
 
   private touch(): void {
@@ -285,6 +286,7 @@ class PluginRegistry {
 
       this.lazyPlugins.set(metadata.id, lazyPluginLoader)
       this.metadataCache.set(metadata.id, metadata)
+      this.cancelledPlugins.delete(metadata.id)
       this.updatePluginState(metadata.id, 'registered')
       this.touch()
       return
@@ -312,6 +314,8 @@ class PluginRegistry {
       errorHandler.warn(`Plugin with id "${plugin.id}" is already registered. Overwriting.`)
       this.unregisterHooks(plugin.id)
     }
+
+    this.cancelledPlugins.delete(plugin.id)
 
     if (this.lazyPlugins.has(plugin.id)) {
       this.lazyPlugins.delete(plugin.id)
@@ -445,6 +449,7 @@ class PluginRegistry {
     const removedLazy = this.lazyPlugins.delete(id)
     const removed = removedEager || removedLazy
     if (removed) {
+      this.cancelledPlugins.add(id)
       this.unregisterHooks(id)
       this.metadataCache.delete(id)
       this.loadingPromises.delete(id)
@@ -458,6 +463,9 @@ class PluginRegistry {
   }
 
   clear(): void {
+    for (const id of this.loadingPromises.keys()) {
+      this.cancelledPlugins.add(id)
+    }
     this.plugins.clear()
     this.lazyPlugins.clear()
     this.metadataCache.clear()
@@ -729,6 +737,10 @@ class PluginRegistry {
           }
         }
 
+        if (this.cancelledPlugins.has(id)) {
+          throw new Error(`Plugin "${id}" was unregistered while loading`)
+        }
+
         const rollbackStack: (() => void)[] = []
 
         try {
@@ -742,6 +754,9 @@ class PluginRegistry {
 
         return plugin
       } catch (error) {
+        if (this.cancelledPlugins.has(id)) {
+          throw error
+        }
         const errorMessage = error instanceof Error ? error.message : String(error)
         this.updatePluginState(id, 'error', errorMessage)
         errorHandler.handlePluginError(

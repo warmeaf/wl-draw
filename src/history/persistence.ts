@@ -5,60 +5,77 @@ import { errorHandler } from '@/utils/errorHandler'
 
 let stopSubscription: (() => void) | null = null
 
+const PERSISTENCE_ERROR = '历史记录暂时无法读取或保存，本次修改不会自动持久化。请刷新页面重试。'
+
 /**
  * Installs IndexedDB persistence for history snapshots.
  *
  * This is a core service, not a tool plugin. It observes the public Pinia
- * subscription instead of replacing the store action.
+ * subscription instead of replacing the store action. If existing data cannot
+ * be read or migrated, persistence is left disabled so a blank canvas cannot
+ * overwrite the stored board.
  */
-export async function installHistoryCache(): Promise<void> {
+export async function installHistoryCache(): Promise<boolean> {
+  const historyStore = useHistoryStore()
+
   if (!checkIndexedDBSupport()) {
+    historyStore.setPersistenceError(PERSISTENCE_ERROR)
     throw new Error('IndexedDB is not supported, history cache was not installed')
   }
 
   if (stopSubscription !== null) {
     errorHandler.warn('History cache is already installed, skipping installation')
-    return
+    return true
   }
-
-  const historyStore = useHistoryStore()
 
   try {
     const cachedSnapshots = await loadSnapshots()
-    if (cachedSnapshots.length > 0) {
-      const validSnapshots = cachedSnapshots
-        .map((snapshot) => migrateCanvasDocument(snapshot))
-        .filter((snapshot) => snapshot !== null)
+    const validSnapshots = cachedSnapshots
+      .map((snapshot) => migrateCanvasDocument(snapshot))
+      .filter((snapshot) => snapshot !== null)
 
-      if (validSnapshots.length !== cachedSnapshots.length) {
-        errorHandler.warn(
-          `Ignored ${cachedSnapshots.length - validSnapshots.length} invalid cached snapshots`
-        )
-      }
+    if (validSnapshots.length !== cachedSnapshots.length) {
+      historyStore.setPersistenceError(PERSISTENCE_ERROR)
+      errorHandler.warn(
+        `Ignored ${cachedSnapshots.length - validSnapshots.length} unreadable cached snapshots`
+      )
+      return false
+    }
 
+    if (validSnapshots.length > 0) {
       historyStore.snapshots = validSnapshots
       historyStore.currentIndex = validSnapshots.length - 1
     }
   } catch (error) {
+    historyStore.setPersistenceError(PERSISTENCE_ERROR)
     errorHandler.handleRuntimeError(
       'Failed to load cached snapshots from IndexedDB',
       error instanceof Error ? error : undefined,
       { operation: 'installHistoryCache' }
     )
+    return false
   }
 
+  historyStore.setPersistenceError(null)
   stopSubscription = historyStore.$subscribe(
     (_mutation, state) => {
-      saveSnapshots(state.snapshots).catch((error) => {
-        errorHandler.handleRuntimeError(
-          'Failed to cache snapshots to IndexedDB',
-          error instanceof Error ? error : undefined,
-          { operation: 'historySubscription' }
-        )
-      })
+      saveSnapshots(state.snapshots)
+        .then(() => {
+          historyStore.setPersistenceError(null)
+        })
+        .catch((error) => {
+          historyStore.setPersistenceError(PERSISTENCE_ERROR)
+          errorHandler.handleRuntimeError(
+            'Failed to cache snapshots to IndexedDB',
+            error instanceof Error ? error : undefined,
+            { operation: 'historySubscription' }
+          )
+        })
     },
     { detached: true, flush: 'post' }
   )
+
+  return true
 }
 
 export function uninstallHistoryCache(): void {

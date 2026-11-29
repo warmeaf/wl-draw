@@ -139,6 +139,11 @@ export function useCanvasEvents(
         toolType: currentTool,
       })
       if (!canFinish) {
+        const draft = drawingState.currentElement.value
+        if (draft) {
+          canvasSession.discardElement(draft)
+        }
+        drawingState.resetState()
         return false
       }
 

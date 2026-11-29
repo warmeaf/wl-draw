@@ -63,6 +63,7 @@ export function useLineTool(
     if (!currentElement.value || !startPoint.value) return
 
     const line = currentElement.value
+    if (!(line instanceof Path)) return
     const lineId = commitElement(session, store, 'line', line)
 
     return lineId

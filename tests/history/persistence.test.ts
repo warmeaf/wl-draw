@@ -37,8 +37,9 @@ function createSnapshot(exportedAt: string): HistorySnapshot {
 describe('installHistoryCache', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    persistence.saveSnapshots.mockClear()
-    persistence.loadSnapshots.mockClear()
+    persistence.saveSnapshots.mockReset()
+    persistence.loadSnapshots.mockReset()
+    persistence.loadSnapshots.mockResolvedValue([])
     uninstallHistoryCache()
   })
 
@@ -46,8 +47,9 @@ describe('installHistoryCache', () => {
     const history = useHistoryStore()
     const originalAddSnapshot = history.addSnapshot
 
-    await installHistoryCache()
+    const installed = await installHistoryCache()
 
+    expect(installed).toBe(true)
     expect(history.addSnapshot).toBe(originalAddSnapshot)
 
     history.addSnapshot(createSnapshot('first'))
@@ -55,6 +57,31 @@ describe('installHistoryCache', () => {
 
     expect(persistence.saveSnapshots).toHaveBeenCalledTimes(1)
     expect(persistence.saveSnapshots.mock.calls[0]?.[0]).toHaveLength(1)
+  })
+
+  it('disables persistence when cached history cannot be read', async () => {
+    persistence.loadSnapshots.mockRejectedValueOnce(new Error('read failed'))
+    const history = useHistoryStore()
+
+    const installed = await installHistoryCache()
+
+    expect(installed).toBe(false)
+    expect(history.persistenceError).not.toBeNull()
+
+    history.addSnapshot(createSnapshot('after-failure'))
+    await nextTick()
+    expect(persistence.saveSnapshots).not.toHaveBeenCalled()
+  })
+
+  it('disables persistence when a cached snapshot cannot be migrated', async () => {
+    persistence.loadSnapshots.mockResolvedValueOnce([{ version: '0.0.0' }] as never)
+    const history = useHistoryStore()
+
+    const installed = await installHistoryCache()
+
+    expect(installed).toBe(false)
+    expect(history.persistenceError).not.toBeNull()
+    expect(persistence.saveSnapshots).not.toHaveBeenCalled()
   })
 
   it('stops observing after uninstall', async () => {

@@ -6,6 +6,7 @@ import { useDeleteTool } from '@/composables/features/useDeleteTool'
 import { useElementPopover } from '@/composables/state/useElementPopover'
 import { useCanvasTools } from '@/composables/useCanvasTools'
 import { canvasConfig } from '@/config/canvas'
+import { seedInitialSnapshot } from '@/history/initialize'
 import { useZoomTool } from '@/plugins/composables/useZoomTool'
 import { useCanvasStore } from '@/stores/canvas'
 import { useHistoryStore } from '@/stores/history'
@@ -72,11 +73,14 @@ const handleFontSizeUpdate = (size: number) => {
 }
 
 const restoreCanvasFromHistory = () => {
-  if (historyStore.snapshots.length > 0) {
-    const lastSnapshot = historyStore.snapshots[historyStore.currentIndex]
-    if (lastSnapshot) {
-      store.fromSnapshot(lastSnapshot)
-    }
+  if (historyStore.snapshots.length === 0) {
+    seedInitialSnapshot(historyStore, () => store.toSnapshot())
+    return
+  }
+
+  const lastSnapshot = historyStore.snapshots[historyStore.currentIndex]
+  if (lastSnapshot) {
+    store.fromSnapshot(lastSnapshot)
   }
 }
 

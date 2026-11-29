@@ -2,6 +2,7 @@
 import {
   ArrowRight,
   Circle,
+  CircleHelp,
   FileCode,
   FileCode2,
   FileJson,
@@ -76,7 +77,7 @@ const iconNameToComponentMap: Record<string, Component> = {
 
 const resolvedIconComponent = computed(() => {
   const trimmedIconName = props.name.trim()
-  return iconNameToComponentMap[trimmedIconName] ?? null
+  return iconNameToComponentMap[trimmedIconName] ?? CircleHelp
 })
 </script>
 

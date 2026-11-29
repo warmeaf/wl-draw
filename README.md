@@ -7,9 +7,9 @@
 **数字白板绘图应用，基于 Vue 3 和 Leafer UI 构建，提供流畅的绘图和编辑体验。**
 
 [![Vue 3](https://img.shields.io/badge/Vue-3.5+-4FC08D?logo=vue.js&logoColor=white)](https://vuejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9+-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-7.2+-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
-[![Leafer UI](https://img.shields.io/badge/Leafer%20UI-1.10+-00D26A?logo=leaf&logoColor=white)](https://www.leaferjs.com/ui/guide/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6.0+-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Vite](https://img.shields.io/badge/Vite-8.4+-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
+[![Leafer UI](https://img.shields.io/badge/Leafer%20UI-2.3+-00D26A?logo=leaf&logoColor=white)](https://www.leaferjs.com/ui/guide/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 </div>
@@ -32,7 +32,7 @@ wl-draw 是一个功能完善的数字白板应用，支持多种绘图工具、
 
 ### 环境要求
 
-- **Node.js**: >= 18.0.0
+- **Node.js**: >= 24.15.0
 - **pnpm**: >= 8.0.0
 
 ### 安装

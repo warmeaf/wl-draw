@@ -243,6 +243,7 @@ export function useToolSwitch(
           { from: oldTool, to: newTool, operation: 'toolSwitch' }
         )
       }
-    }
+    },
+    { immediate: true }
   )
 }

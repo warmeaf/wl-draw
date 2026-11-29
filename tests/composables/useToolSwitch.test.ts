@@ -104,8 +104,23 @@ describe('useToolSwitch', () => {
     return { drawingState, canvasMode }
   }
 
+  async function startSwitcherAndWaitForInitialTool() {
+    const result = startSwitcher()
+    await vi.waitFor(() => {
+      expect(getToolInstance).toHaveBeenCalledWith('select')
+      expect(instances.get('select')?.onActivate).toHaveBeenCalled()
+    })
+    return result
+  }
+
+  it('activates the initial select tool', async () => {
+    await startSwitcherAndWaitForInitialTool()
+
+    expect(instances.get('select')?.onActivate).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps the previous tool when beforeToolSwitch rejects the switch', async () => {
-    startSwitcher()
+    await startSwitcherAndWaitForInitialTool()
     const store = useCanvasStore()
 
     store.setTool('rect')
@@ -130,7 +145,7 @@ describe('useToolSwitch', () => {
   })
 
   it('keeps the previous tool when the next tool instance cannot be created', async () => {
-    startSwitcher()
+    await startSwitcherAndWaitForInitialTool()
     const store = useCanvasStore()
 
     store.setTool('rect')

@@ -2,6 +2,7 @@
  * Plugin registry for managing tool plugins
  */
 
+import { ref } from 'vue'
 import { ErrorSeverity, errorHandler } from '@/utils/errorHandler'
 import { checkShortcutConflict } from './shortcut'
 import type {
@@ -38,6 +39,11 @@ class PluginRegistry {
     Array<{ pluginId: string; handler: HookHandler | HookInterceptor }>
   >()
   private pluginStates = new Map<string, PluginState>()
+  private revision = ref(0)
+
+  private touch(): void {
+    this.revision.value += 1
+  }
 
   // ==================== Plugin Validation Methods ====================
 
@@ -228,6 +234,7 @@ class PluginRegistry {
     })
 
     await this.executePluginInstallHook(plugin, rollbackStack)
+    this.touch()
   }
 
   // ==================== Public Plugin Registration API ====================
@@ -279,6 +286,7 @@ class PluginRegistry {
       this.lazyPlugins.set(metadata.id, lazyPluginLoader)
       this.metadataCache.set(metadata.id, metadata)
       this.updatePluginState(metadata.id, 'registered')
+      this.touch()
       return
     }
 
@@ -365,6 +373,7 @@ class PluginRegistry {
   }
 
   getAllMetadata(): PluginMetadataInfo[] {
+    void this.revision.value
     const loadedMetadata = Array.from(this.plugins.values()).map((plugin) => ({
       id: plugin.id,
       name: plugin.name,
@@ -383,6 +392,7 @@ class PluginRegistry {
   }
 
   getPluginMetadata(id: string): PluginMetadataInfo | undefined {
+    void this.revision.value
     const plugin = this.plugins.get(id)
     if (plugin) {
       return {
@@ -442,6 +452,7 @@ class PluginRegistry {
 
       const { pluginEventManager } = await import('./events')
       pluginEventManager.unsubscribeAll(id)
+      this.touch()
     }
     return removed
   }
@@ -453,6 +464,7 @@ class PluginRegistry {
     this.loadingPromises.clear()
     this.hooks.clear()
     this.pluginStates.clear()
+    this.touch()
   }
 
   getState(id: string): PluginState | undefined {

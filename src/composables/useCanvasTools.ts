@@ -35,5 +35,6 @@ export function useCanvasTools(
   onBeforeUnmount(() => {
     canvasEvents.cleanup()
     keyboardShortcuts.cleanup()
+    toolInstance.destroyAllToolInstances()
   })
 }

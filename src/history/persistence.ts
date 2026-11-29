@@ -1,23 +1,22 @@
 import { migrateCanvasDocument } from '@/history/document'
 import { checkIndexedDBSupport, loadSnapshots, saveSnapshots } from '@/plugins/utils/indexedDB'
 import { useHistoryStore } from '@/stores/history'
-import type { HistorySnapshot } from '@/types/history'
 import { errorHandler } from '@/utils/errorHandler'
 
-let originalAddSnapshot: ((snapshot: HistorySnapshot) => void) | null = null
+let stopSubscription: (() => void) | null = null
 
 /**
  * Installs IndexedDB persistence for history snapshots.
  *
- * This is a core service, not a tool plugin. It runs after Pinia is active and
- * keeps the persistence side effect explicit instead of faking a ToolPlugin.
+ * This is a core service, not a tool plugin. It observes the public Pinia
+ * subscription instead of replacing the store action.
  */
 export async function installHistoryCache(): Promise<void> {
   if (!checkIndexedDBSupport()) {
     throw new Error('IndexedDB is not supported, history cache was not installed')
   }
 
-  if (originalAddSnapshot !== null) {
+  if (stopSubscription !== null) {
     errorHandler.warn('History cache is already installed, skipping installation')
     return
   }
@@ -29,7 +28,7 @@ export async function installHistoryCache(): Promise<void> {
     if (cachedSnapshots.length > 0) {
       const validSnapshots = cachedSnapshots
         .map((snapshot) => migrateCanvasDocument(snapshot))
-        .filter((snapshot): snapshot is HistorySnapshot => snapshot !== null)
+        .filter((snapshot) => snapshot !== null)
 
       if (validSnapshots.length !== cachedSnapshots.length) {
         errorHandler.warn(
@@ -48,28 +47,21 @@ export async function installHistoryCache(): Promise<void> {
     )
   }
 
-  originalAddSnapshot = historyStore.addSnapshot.bind(historyStore)
-
-  historyStore.addSnapshot = (snapshot: HistorySnapshot) => {
-    originalAddSnapshot?.call(historyStore, snapshot)
-
-    const snapshots = historyStore.snapshots
-    saveSnapshots(snapshots).catch((error) => {
-      errorHandler.handleRuntimeError(
-        'Failed to cache snapshots to IndexedDB',
-        error instanceof Error ? error : undefined,
-        { operation: 'addSnapshot' }
-      )
-    })
-  }
+  stopSubscription = historyStore.$subscribe(
+    (_mutation, state) => {
+      saveSnapshots(state.snapshots).catch((error) => {
+        errorHandler.handleRuntimeError(
+          'Failed to cache snapshots to IndexedDB',
+          error instanceof Error ? error : undefined,
+          { operation: 'historySubscription' }
+        )
+      })
+    },
+    { detached: true, flush: 'post' }
+  )
 }
 
 export function uninstallHistoryCache(): void {
-  if (!originalAddSnapshot) {
-    return
-  }
-
-  const historyStore = useHistoryStore()
-  historyStore.addSnapshot = originalAddSnapshot
-  originalAddSnapshot = null
+  stopSubscription?.()
+  stopSubscription = null
 }

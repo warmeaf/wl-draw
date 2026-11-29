@@ -5,11 +5,16 @@
 import type { DragEvent } from 'leafer-ui'
 import { Ellipse } from 'leafer-ui'
 import type { Ref } from 'vue'
+import { commitElement } from '@/canvas/commitElement'
 import type { CanvasSession } from '@/canvas/session'
 import { ELEMENT_DEFAULTS } from '@/config/elementDefaults'
-import { TOOL_TYPES } from '@/constants'
 import type { useCanvasStore } from '@/stores/canvas'
 import type { LeaferElement, Point, Tree } from '@/types'
+import {
+  calculateSquareDimensions,
+  isBelowMinimumSize,
+  normalizeNegativeDimensions,
+} from './shapeUtils'
 
 const MINIMUM_ELLIPSE_SIZE = 5
 
@@ -40,19 +45,6 @@ export function useCircleTool(
     tree.add(initialEllipse)
   }
 
-  function calculateSquareDimensions(
-    width: number,
-    height: number
-  ): { width: number; height: number } {
-    const maxDimension = Math.max(Math.abs(width), Math.abs(height))
-    const widthSign = width < 0 ? -1 : 1
-    const heightSign = height < 0 ? -1 : 1
-    return {
-      width: widthSign * maxDimension,
-      height: heightSign * maxDimension,
-    }
-  }
-
   function updateDrawing(dragEvent: DragEvent) {
     if (!currentElement.value || !startPoint.value) return
 
@@ -74,28 +66,8 @@ export function useCircleTool(
     })
   }
 
-  function normalizeNegativeDimensions(ellipse: Ellipse) {
-    const currentWidth = ellipse.width ?? 0
-    const currentHeight = ellipse.height ?? 0
-    const currentX = ellipse.x ?? 0
-    const currentY = ellipse.y ?? 0
-
-    if (currentWidth < 0) {
-      ellipse.x = currentX + currentWidth
-      ellipse.width = Math.abs(currentWidth)
-    }
-    if (currentHeight < 0) {
-      ellipse.y = currentY + currentHeight
-      ellipse.height = Math.abs(currentHeight)
-    }
-  }
-
   function removeElementIfTooSmall(ellipse: Ellipse): boolean {
-    const finalWidth = ellipse.width ?? 0
-    const finalHeight = ellipse.height ?? 0
-    const isTooSmall = finalWidth < MINIMUM_ELLIPSE_SIZE || finalHeight < MINIMUM_ELLIPSE_SIZE
-
-    if (isTooSmall) {
+    if (isBelowMinimumSize(ellipse, MINIMUM_ELLIPSE_SIZE)) {
       session.discardElement(ellipse)
       currentElement.value = null
       return true
@@ -115,10 +87,9 @@ export function useCircleTool(
       return
     }
 
-    const circleId = session.commitElement('circle', ellipse).id
+    const circleId = commitElement(session, store, 'circle', ellipse)
 
-    store.setTool(TOOL_TYPES.SELECT)
-    session.selectElement(circleId)
+    return circleId
   }
 
   return {

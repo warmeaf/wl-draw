@@ -4,8 +4,8 @@
 
 import type { PointerEvent } from 'leafer-ui'
 import { Image } from 'leafer-ui'
+import { addElement } from '@/canvas/commitElement'
 import type { CanvasSession } from '@/canvas/session'
-import { TOOL_TYPES } from '@/constants'
 import { useHistory } from '@/plugins/composables/useHistory'
 import type { useCanvasStore } from '@/stores/canvas'
 import type { Tree } from '@/types'
@@ -39,10 +39,7 @@ export function useImageTool(
           editable: true,
         })
 
-        const id = session.addElement('image', img).id
-
-        store.setTool(TOOL_TYPES.SELECT)
-        session.selectElement(id)
+        addElement(session, store, 'image', img)
 
         addSnapshot()
       }

@@ -4,8 +4,8 @@
 
 import type { PointerEvent } from 'leafer-ui'
 import { Text } from 'leafer-ui'
+import { addElement } from '@/canvas/commitElement'
 import type { CanvasSession } from '@/canvas/session'
-import { TOOL_TYPES } from '@/constants'
 import type { useCanvasStore } from '@/stores/canvas'
 import type { Tree } from '@/types'
 
@@ -29,10 +29,7 @@ export function useTextTool(
       editable: true,
     })
 
-    const id = session.addElement('text', text).id
-
-    store.setTool(TOOL_TYPES.SELECT)
-    session.selectElement(id)
+    addElement(session, store, 'text', text)
   }
 
   return {

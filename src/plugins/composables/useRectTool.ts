@@ -5,11 +5,16 @@
 import type { DragEvent } from 'leafer-ui'
 import { Rect } from 'leafer-ui'
 import type { Ref } from 'vue'
+import { commitElement } from '@/canvas/commitElement'
 import type { CanvasSession } from '@/canvas/session'
 import { ELEMENT_DEFAULTS } from '@/config/elementDefaults'
-import { TOOL_TYPES } from '@/constants'
 import type { useCanvasStore } from '@/stores/canvas'
 import type { LeaferElement, Point, Tree } from '@/types'
+import {
+  calculateSquareDimensions,
+  isBelowMinimumSize,
+  normalizeNegativeDimensions,
+} from './shapeUtils'
 
 const MINIMUM_RECT_SIZE = 5
 
@@ -40,17 +45,6 @@ export function useRectTool(
     tree.add(initialRect)
   }
 
-  function calculateSquareDimensions(
-    width: number,
-    height: number
-  ): { width: number; height: number } {
-    const maxDimension = Math.max(Math.abs(width), Math.abs(height))
-    return {
-      width: width < 0 ? -maxDimension : maxDimension,
-      height: height < 0 ? -maxDimension : maxDimension,
-    }
-  }
-
   function updateDrawing(dragEvent: DragEvent) {
     if (!currentElement.value || !startPoint.value) return
 
@@ -72,28 +66,8 @@ export function useRectTool(
     })
   }
 
-  function normalizeNegativeDimensions(rect: Rect) {
-    const currentWidth = rect.width ?? 0
-    const currentHeight = rect.height ?? 0
-    const currentX = rect.x ?? 0
-    const currentY = rect.y ?? 0
-
-    if (currentWidth < 0) {
-      rect.x = currentX + currentWidth
-      rect.width = Math.abs(currentWidth)
-    }
-    if (currentHeight < 0) {
-      rect.y = currentY + currentHeight
-      rect.height = Math.abs(currentHeight)
-    }
-  }
-
   function removeElementIfTooSmall(rect: Rect): boolean {
-    const finalWidth = rect.width ?? 0
-    const finalHeight = rect.height ?? 0
-    const isTooSmall = finalWidth < MINIMUM_RECT_SIZE || finalHeight < MINIMUM_RECT_SIZE
-
-    if (isTooSmall) {
+    if (isBelowMinimumSize(rect, MINIMUM_RECT_SIZE)) {
       session.discardElement(rect)
       currentElement.value = null
       return true
@@ -113,10 +87,9 @@ export function useRectTool(
       return
     }
 
-    const rectId = session.commitElement('rect', rect).id
+    const rectId = commitElement(session, store, 'rect', rect)
 
-    store.setTool(TOOL_TYPES.SELECT)
-    session.selectElement(rectId)
+    return rectId
   }
 
   return {

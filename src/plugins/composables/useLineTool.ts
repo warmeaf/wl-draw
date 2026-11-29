@@ -5,12 +5,11 @@
 import type { DragEvent } from 'leafer-ui'
 import { Path } from 'leafer-ui'
 import type { Ref } from 'vue'
+import { commitElement } from '@/canvas/commitElement'
 import type { CanvasSession } from '@/canvas/session'
-import { TOOL_TYPES } from '@/constants'
 import type { useCanvasStore } from '@/stores/canvas'
 import type { LeaferElement, Point, Tree } from '@/types'
-
-const ANGLE_SNAP_INTERVAL = Math.PI / 4
+import { calculateSnappedEndPoint } from '@/utils/geometry'
 
 export function useLineTool(
   tree: Tree,
@@ -39,36 +38,6 @@ export function useLineTool(
     tree.add(linePath)
   }
 
-  function calculateSnappedEndPoint(
-    startX: number,
-    startY: number,
-    currentX: number,
-    currentY: number
-  ): { x: number; y: number } {
-    const deltaX = currentX - startX
-    const deltaY = currentY - startY
-    const absoluteDeltaX = Math.abs(deltaX)
-    const absoluteDeltaY = Math.abs(deltaY)
-
-    const isHorizontalDominant = absoluteDeltaX > absoluteDeltaY
-    const isVerticalDominant = absoluteDeltaY > absoluteDeltaX
-
-    if (isHorizontalDominant) {
-      return { x: currentX, y: startY }
-    }
-    if (isVerticalDominant) {
-      return { x: startX, y: currentY }
-    }
-
-    const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY)
-    const currentAngle = Math.atan2(deltaY, deltaX)
-    const snappedAngle = Math.round(currentAngle / ANGLE_SNAP_INTERVAL) * ANGLE_SNAP_INTERVAL
-    return {
-      x: startX + distance * Math.cos(snappedAngle),
-      y: startY + distance * Math.sin(snappedAngle),
-    }
-  }
-
   function updateDrawing(dragEvent: DragEvent) {
     if (!currentElement.value || !startPoint.value) return
 
@@ -94,10 +63,9 @@ export function useLineTool(
     if (!currentElement.value || !startPoint.value) return
 
     const line = currentElement.value
-    const lineId = session.commitElement('line', line).id
+    const lineId = commitElement(session, store, 'line', line)
 
-    store.setTool(TOOL_TYPES.SELECT)
-    session.selectElement(lineId)
+    return lineId
   }
 
   return {

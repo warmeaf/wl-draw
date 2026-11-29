@@ -5,8 +5,9 @@
 import type { DragEvent } from 'leafer-ui'
 import { Line } from 'leafer-ui'
 import type { Ref } from 'vue'
+import { commitElement } from '@/canvas/commitElement'
 import type { CanvasSession } from '@/canvas/session'
-import { THRESHOLDS, TOOL_TYPES } from '@/constants'
+import { THRESHOLDS } from '@/constants'
 import type { useCanvasStore } from '@/stores/canvas'
 import type { LeaferElement, Point, Tree } from '@/types'
 
@@ -77,10 +78,9 @@ export function usePenTool(
     const line = currentElement.value
     if (!(line instanceof Line)) return
 
-    const id = session.commitElement('pen', line).id
+    const id = commitElement(session, store, 'pen', line)
 
-    store.setTool(TOOL_TYPES.SELECT)
-    session.selectElement(id)
+    return id
   }
 
   return {

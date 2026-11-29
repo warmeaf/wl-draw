@@ -260,6 +260,37 @@ describe('PluginRegistry - Lifecycle', () => {
       const result = await pluginRegistry.unregister('non-existent')
       expect(result).toBe(false)
     })
+
+    it('should unregister a lazy plugin and remove its metadata', async () => {
+      const plugin = createMockPlugin('lazy-plugin')
+      const loader = createMockLazyPluginLoader(plugin)
+      const metadata: PluginMetadataInfo = {
+        id: 'lazy-plugin',
+        name: 'Lazy Plugin',
+        type: 'lazy-plugin',
+        metadata: { version: '1.0.0' },
+      }
+
+      await pluginRegistry.register(loader, metadata)
+
+      const result = await pluginRegistry.unregister('lazy-plugin')
+
+      expect(result).toBe(true)
+      expect(pluginRegistry.has('lazy-plugin')).toBe(false)
+      expect(pluginRegistry.getPluginMetadata('lazy-plugin')).toBeUndefined()
+      expect(pluginRegistry.getAllMetadata().map((item) => item.id)).not.toContain('lazy-plugin')
+      expect(pluginRegistry.getState('lazy-plugin')).toBeUndefined()
+    })
+
+    it('should remove metadata for an unregistered eager plugin', async () => {
+      await registerAndVerifyPlugin('test-plugin')
+
+      await pluginRegistry.unregister('test-plugin')
+
+      expect(pluginRegistry.has('test-plugin')).toBe(false)
+      expect(pluginRegistry.getPluginMetadata('test-plugin')).toBeUndefined()
+      expect(pluginRegistry.getAllMetadata().map((item) => item.id)).not.toContain('test-plugin')
+    })
   })
 
   describe('clear', () => {

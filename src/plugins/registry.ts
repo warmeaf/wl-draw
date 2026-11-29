@@ -431,15 +431,19 @@ class PluginRegistry {
       }
     }
 
-    const deleted = this.plugins.delete(id)
-    if (deleted) {
+    const removedEager = this.plugins.delete(id)
+    const removedLazy = this.lazyPlugins.delete(id)
+    const removed = removedEager || removedLazy
+    if (removed) {
       this.unregisterHooks(id)
+      this.metadataCache.delete(id)
+      this.loadingPromises.delete(id)
       this.pluginStates.delete(id)
 
       const { pluginEventManager } = await import('./events')
       pluginEventManager.unsubscribeAll(id)
     }
-    return deleted
+    return removed
   }
 
   clear(): void {

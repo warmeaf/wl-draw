@@ -40,6 +40,7 @@ class PluginRegistry {
   >()
   private pluginStates = new Map<string, PluginState>()
   private cancelledPlugins = new Set<string>()
+  private registrationOrder: string[] = []
   private revision = ref(0)
 
   private touch(): void {
@@ -220,6 +221,12 @@ class PluginRegistry {
 
     const metadata = this.createPluginMetadata(plugin)
     this.metadataCache.set(plugin.id, metadata)
+    if (!this.registrationOrder.includes(plugin.id)) {
+      this.registrationOrder.push(plugin.id)
+      rollbackStack.push(() => {
+        this.registrationOrder = this.registrationOrder.filter((id) => id !== plugin.id)
+      })
+    }
     rollbackStack.push(() => {
       this.metadataCache.delete(plugin.id)
     })
@@ -286,6 +293,9 @@ class PluginRegistry {
 
       this.lazyPlugins.set(metadata.id, lazyPluginLoader)
       this.metadataCache.set(metadata.id, metadata)
+      if (!this.registrationOrder.includes(metadata.id)) {
+        this.registrationOrder.push(metadata.id)
+      }
       this.cancelledPlugins.delete(metadata.id)
       this.updatePluginState(metadata.id, 'registered')
       this.touch()
@@ -378,21 +388,22 @@ class PluginRegistry {
 
   getAllMetadata(): PluginMetadataInfo[] {
     void this.revision.value
-    const loadedMetadata = Array.from(this.plugins.values()).map((plugin) => ({
-      id: plugin.id,
-      name: plugin.name,
-      type: plugin.type,
-      metadata: plugin.metadata,
-      category: plugin.category,
-      ui: plugin.ui,
-      shortcut: plugin.shortcut,
-    }))
+    const metadata: PluginMetadataInfo[] = []
 
-    const lazyMetadata = Array.from(this.metadataCache.values()).filter(
-      (metadata) => !this.plugins.has(metadata.id)
-    )
+    for (const id of this.registrationOrder) {
+      const plugin = this.plugins.get(id)
+      if (plugin) {
+        metadata.push(this.createPluginMetadata(plugin))
+        continue
+      }
 
-    return [...loadedMetadata, ...lazyMetadata]
+      const cached = this.metadataCache.get(id)
+      if (cached) {
+        metadata.push(cached)
+      }
+    }
+
+    return metadata
   }
 
   getPluginMetadata(id: string): PluginMetadataInfo | undefined {
@@ -449,6 +460,7 @@ class PluginRegistry {
     const removedLazy = this.lazyPlugins.delete(id)
     const removed = removedEager || removedLazy
     if (removed) {
+      this.registrationOrder = this.registrationOrder.filter((pluginId) => pluginId !== id)
       this.cancelledPlugins.add(id)
       this.unregisterHooks(id)
       this.metadataCache.delete(id)
@@ -472,6 +484,7 @@ class PluginRegistry {
     this.loadingPromises.clear()
     this.hooks.clear()
     this.pluginStates.clear()
+    this.registrationOrder = []
     this.touch()
   }
 

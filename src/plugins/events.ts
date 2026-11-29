@@ -211,6 +211,7 @@ export interface PluginEventMap {
 
 type EventKey = keyof PluginEventMap
 type EventHandler<T extends EventKey> = (payload: PluginEventMap[T]) => void
+type StoredHandler = (payload: never) => void
 
 const pluginActivatedBus = useEventBus<PluginEventMap['plugin:activated']>('plugin:activated')
 const pluginDeactivatedBus = useEventBus<PluginEventMap['plugin:deactivated']>('plugin:deactivated')
@@ -245,8 +246,38 @@ const busMap: Record<EventKey, ReturnType<typeof useEventBus<any>>> = {
 } as Record<EventKey, ReturnType<typeof useEventBus<any>>>
 
 export class PluginEventBus {
+  private handlerWrappers = new Map<EventKey, Map<StoredHandler, StoredHandler[]>>()
+
+  private trackWrapper(event: EventKey, handler: StoredHandler, wrapper: StoredHandler): void {
+    const eventWrappers = this.handlerWrappers.get(event) ?? new Map()
+    const wrappers = eventWrappers.get(handler) ?? []
+    wrappers.push(wrapper)
+    eventWrappers.set(handler, wrappers)
+    this.handlerWrappers.set(event, eventWrappers)
+  }
+
+  private untrackWrapper(event: EventKey, handler: StoredHandler, wrapper: StoredHandler): void {
+    const eventWrappers = this.handlerWrappers.get(event)
+    const wrappers = eventWrappers?.get(handler)
+    if (!eventWrappers || !wrappers) {
+      return
+    }
+
+    const remaining = wrappers.filter((candidate) => candidate !== wrapper)
+    if (remaining.length > 0) {
+      eventWrappers.set(handler, remaining)
+    } else {
+      eventWrappers.delete(handler)
+    }
+
+    if (eventWrappers.size === 0) {
+      this.handlerWrappers.delete(event)
+    }
+  }
+
   on<T extends EventKey>(event: T, handler: EventHandler<T>): () => void {
     const bus = busMap[event]
+    const storedHandler = handler as unknown as StoredHandler
     const wrappedHandler = (payload: PluginEventMap[T]) => {
       try {
         handler(payload)
@@ -258,14 +289,31 @@ export class PluginEventBus {
         )
       }
     }
+    this.trackWrapper(event, storedHandler, wrappedHandler as unknown as StoredHandler)
     // biome-ignore lint/suspicious/noExplicitAny: Type-safe wrapper around useEventBus
-    return bus.on(wrappedHandler as any)
+    const unsubscribe = bus.on(wrappedHandler as any)
+    return () => {
+      unsubscribe()
+      this.untrackWrapper(event, storedHandler, wrappedHandler as unknown as StoredHandler)
+    }
   }
 
   off<T extends EventKey>(event: T, handler: EventHandler<T>): void {
     const bus = busMap[event]
+    const storedHandler = handler as unknown as StoredHandler
+    const wrappers = this.handlerWrappers.get(event)?.get(storedHandler)
+    if (!wrappers) {
+      return
+    }
+
     // biome-ignore lint/suspicious/noExplicitAny: Type-safe wrapper around useEventBus
-    bus.off(handler as any)
+    wrappers.forEach((wrapper) => {
+      bus.off(wrapper as any)
+    })
+    this.handlerWrappers.get(event)?.delete(storedHandler)
+    if (this.handlerWrappers.get(event)?.size === 0) {
+      this.handlerWrappers.delete(event)
+    }
   }
 
   emit<T extends EventKey>(event: T, payload: PluginEventMap[T]): void {

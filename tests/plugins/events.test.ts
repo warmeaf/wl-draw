@@ -95,6 +95,20 @@ describe('PluginEventBus', () => {
 
       expect(handler).not.toHaveBeenCalled()
     })
+
+    it('should remove the exact handler through the off API', () => {
+      const handler = vi.fn()
+      pluginEventBus.on('plugin:activated', handler)
+
+      pluginEventBus.off('plugin:activated', handler)
+
+      pluginEventBus.emit('plugin:activated', {
+        pluginId: 'test-plugin',
+        toolType: 'test-tool',
+      })
+
+      expect(handler).not.toHaveBeenCalled()
+    })
   })
 
   describe('different event types', () => {

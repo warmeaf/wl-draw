@@ -16,7 +16,7 @@ export function createMockToolContext(overrides?: Partial<ToolContext>): ToolCon
       off: vi.fn(),
       emit: vi.fn(),
       once: vi.fn(() => () => {}),
-    } as ToolContext['eventBus'],
+    } as unknown as ToolContext['eventBus'],
     ...overrides,
   }
 }

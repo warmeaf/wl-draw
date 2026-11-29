@@ -24,6 +24,6 @@ export const textPlugin: ToolPlugin = {
   },
   shortcut: 'KeyT',
   createTool: (context) => {
-    return useTextTool(context.tree, context.store)
+    return useTextTool(context.tree, context.store, context.session)
   },
 }

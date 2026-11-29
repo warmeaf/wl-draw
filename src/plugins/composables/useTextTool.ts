@@ -4,13 +4,18 @@
 
 import type { PointerEvent } from 'leafer-ui'
 import { Text } from 'leafer-ui'
+import type { CanvasSession } from '@/canvas/session'
 import { TOOL_TYPES } from '@/constants'
 import type { useCanvasStore } from '@/stores/canvas'
 import type { Tree } from '@/types'
 
 const DEFAULT_TEXT_CONTENT = '双击编辑文本'
 
-export function useTextTool(tree: Tree, store: ReturnType<typeof useCanvasStore>) {
+export function useTextTool(
+  tree: Tree,
+  store: ReturnType<typeof useCanvasStore>,
+  session: CanvasSession
+) {
   function handleTap(e: PointerEvent) {
     if (!tree) return
     const point = e.getPagePoint()
@@ -24,17 +29,10 @@ export function useTextTool(tree: Tree, store: ReturnType<typeof useCanvasStore>
       editable: true,
     })
 
-    tree.add(text)
-
-    const id = `text-${Date.now()}`
-    store.addObject({
-      id,
-      type: 'text',
-      element: text,
-    })
+    const id = session.addElement('text', text).id
 
     store.setTool(TOOL_TYPES.SELECT)
-    store.selectObject(id)
+    session.selectElement(id)
   }
 
   return {

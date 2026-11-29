@@ -24,6 +24,6 @@ export const imagePlugin: ToolPlugin = {
   },
   shortcut: 'KeyI',
   createTool: (context) => {
-    return useImageTool(context.tree, context.store)
+    return useImageTool(context.tree, context.store, context.session)
   },
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { App } from 'leafer-ui'
 import { inject, onBeforeUnmount, onMounted, ref } from 'vue'
+import { canvasSession } from '@/canvas/session'
 import type { ArrowType } from '@/components/common/ArrowPicker.vue'
 import { useDeleteTool } from '@/composables/features/useDeleteTool'
 import { useElementPopover } from '@/composables/state/useElementPopover'
@@ -111,7 +112,7 @@ onMounted(() => {
   })
   app.tree.fill = canvasConfig.theme.background
 
-  store.setAppInstance(app)
+  canvasSession.attach(app)
 
   const snap = new Snap(app, {
     attachEvents: ['move', 'scale'],
@@ -125,7 +126,7 @@ onMounted(() => {
   snap.enable(true)
 
   useCanvasTools(app, elementPopover, canvasContainer.value)
-  deleteToolCleanup = useDeleteTool(app, store, elementPopover)
+  deleteToolCleanup = useDeleteTool(app, elementPopover)
 
   restoreCanvasFromHistory()
 })
@@ -138,6 +139,7 @@ onBeforeUnmount(() => {
     app.destroy()
     app = null
   }
+  canvasSession.detach()
 })
 </script>
 

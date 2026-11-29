@@ -4,6 +4,7 @@
 
 import type { App } from 'leafer-ui'
 import type { Ref } from 'vue'
+import { canvasSession } from '@/canvas/session'
 import { pluginEventBus } from '@/plugins/events'
 import { pluginRegistry } from '@/plugins/registry'
 import type { ToolInstance } from '@/plugins/types'
@@ -30,6 +31,7 @@ export function useToolInstance(app: App, drawingState: DrawingState) {
     return {
       tree,
       store,
+      session: canvasSession,
       isDrawing: drawingState.isDrawing,
       startPoint: drawingState.startPoint,
       currentElement: drawingState.currentElement,

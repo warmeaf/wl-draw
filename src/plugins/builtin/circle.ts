@@ -29,6 +29,7 @@ export const circlePlugin: ToolPlugin = {
     return useCircleTool(
       context.tree,
       context.store,
+      context.session,
       context.startPoint,
       context.currentElement,
       context.isShiftPressed

@@ -29,6 +29,7 @@ export const linePlugin: ToolPlugin = {
     return useLineTool(
       context.tree,
       context.store,
+      context.session,
       context.startPoint,
       context.currentElement,
       context.isShiftPressed

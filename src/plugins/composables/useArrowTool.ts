@@ -5,6 +5,7 @@
 import type { DragEvent } from 'leafer-ui'
 import { Line } from 'leafer-ui'
 import type { Ref } from 'vue'
+import type { CanvasSession } from '@/canvas/session'
 import { TOOL_TYPES } from '@/constants'
 import type { useCanvasStore } from '@/stores/canvas'
 import type { LeaferElement, Point, Tree } from '@/types'
@@ -14,6 +15,7 @@ const ANGLE_SNAP_INTERVAL = Math.PI / 4
 export function useArrowTool(
   tree: Tree,
   store: ReturnType<typeof useCanvasStore>,
+  session: CanvasSession,
   startPoint: Ref<Point | null>,
   currentElement: Ref<LeaferElement>,
   isShiftPressed: Ref<boolean>
@@ -97,15 +99,10 @@ export function useArrowTool(
     const arrow = currentElement.value
     if (!(arrow instanceof Line)) return
 
-    const arrowId = `arrow-${Date.now()}`
-    store.addObject({
-      id: arrowId,
-      type: 'arrow',
-      element: arrow,
-    })
+    const arrowId = session.commitElement('arrow', arrow).id
 
     store.setTool(TOOL_TYPES.SELECT)
-    store.selectObject(arrowId)
+    session.selectElement(arrowId)
   }
 
   return {

@@ -306,8 +306,8 @@ export class PluginEventBus {
       return
     }
 
-    // biome-ignore lint/suspicious/noExplicitAny: Type-safe wrapper around useEventBus
     wrappers.forEach((wrapper) => {
+      // biome-ignore lint/suspicious/noExplicitAny: Type-safe wrapper around useEventBus
       bus.off(wrapper as any)
     })
     this.handlerWrappers.get(event)?.delete(storedHandler)

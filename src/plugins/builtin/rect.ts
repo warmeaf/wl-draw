@@ -29,6 +29,7 @@ export const rectPlugin: ToolPlugin = {
     return useRectTool(
       context.tree,
       context.store,
+      context.session,
       context.startPoint,
       context.currentElement,
       context.isShiftPressed

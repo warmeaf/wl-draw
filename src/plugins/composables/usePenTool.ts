@@ -5,6 +5,7 @@
 import type { DragEvent } from 'leafer-ui'
 import { Line } from 'leafer-ui'
 import type { Ref } from 'vue'
+import type { CanvasSession } from '@/canvas/session'
 import { THRESHOLDS, TOOL_TYPES } from '@/constants'
 import type { useCanvasStore } from '@/stores/canvas'
 import type { LeaferElement, Point, Tree } from '@/types'
@@ -12,6 +13,7 @@ import type { LeaferElement, Point, Tree } from '@/types'
 export function usePenTool(
   tree: Tree,
   store: ReturnType<typeof useCanvasStore>,
+  session: CanvasSession,
   startPoint: Ref<Point | null>,
   currentElement: Ref<LeaferElement>,
   penPathPoints: Ref<Array<Point>>
@@ -75,15 +77,10 @@ export function usePenTool(
     const line = currentElement.value
     if (!(line instanceof Line)) return
 
-    const id = `pen-${Date.now()}`
-    store.addObject({
-      id,
-      type: 'pen',
-      element: line,
-    })
+    const id = session.commitElement('pen', line).id
 
     store.setTool(TOOL_TYPES.SELECT)
-    store.selectObject(id)
+    session.selectElement(id)
   }
 
   return {

@@ -2,6 +2,7 @@
  * Export tool composable for exporting canvas content as image or JSON
  */
 
+import { canvasSession } from '@/canvas/session'
 import type { useCanvasStore } from '@/stores/canvas'
 import type { Tree } from '@/types'
 import { errorHandler } from '@/utils/errorHandler'
@@ -46,13 +47,13 @@ function isExportResultWithData(result: unknown): result is { data: string | Blo
 
 export function useExportTool(tree: Tree, store: ReturnType<typeof useCanvasStore>) {
   function exportCanvasAsJSON() {
-    if (!tree || !store.appInstance) {
+    if (!tree || !canvasSession.isAttached) {
       errorHandler.handleExportError('Canvas not initialized')
       return
     }
 
     try {
-      const objects = store.objects.map((obj) => {
+      const objects = canvasSession.registry.all().map((obj) => {
         const elementData = obj.element?.toJSON ? obj.element.toJSON() : null
         return {
           id: obj.id,
@@ -101,7 +102,7 @@ export function useExportTool(tree: Tree, store: ReturnType<typeof useCanvasStor
       return
     }
 
-    if (!tree || !store.appInstance) {
+    if (!tree || !canvasSession.isAttached) {
       errorHandler.handleExportError('Canvas not initialized')
       return
     }

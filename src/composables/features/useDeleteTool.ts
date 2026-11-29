@@ -3,12 +3,11 @@
  */
 
 import { type App, KeyEvent } from 'leafer-ui'
+import { canvasSession } from '@/canvas/session'
 import { useHistory } from '@/plugins/composables/useHistory'
-import type { useCanvasStore } from '@/stores/canvas'
 
 export function useDeleteTool(
   app: App | null,
-  store: ReturnType<typeof useCanvasStore>,
   elementPopover: ReturnType<
     typeof import('@/composables/state/useElementPopover').useElementPopover
   >
@@ -25,11 +24,9 @@ export function useDeleteTool(
     let hasDeletedAnyElement = false
 
     selectedElements.forEach((selectedElement) => {
-      const objectToDelete = store.objects.find(
-        (canvasObject) => canvasObject.element.innerId === selectedElement.innerId
-      )
+      const objectToDelete = canvasSession.registry.getByInnerId(selectedElement.innerId)
       if (objectToDelete) {
-        store.removeObject(objectToDelete.id)
+        canvasSession.removeElement(objectToDelete.id)
         hasDeletedAnyElement = true
       }
     })
@@ -40,9 +37,9 @@ export function useDeleteTool(
     }
   }
 
-  app.on(KeyEvent.DOWN, handleKeyDown)
+  const eventId = app.on_(KeyEvent.DOWN, handleKeyDown)
 
   return () => {
-    app.off(KeyEvent.DOWN, handleKeyDown)
+    app.off_(eventId)
   }
 }

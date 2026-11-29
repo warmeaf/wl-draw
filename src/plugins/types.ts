@@ -4,6 +4,7 @@
 
 import type { DragEvent, PointerEvent } from 'leafer-ui'
 import type { Ref } from 'vue'
+import type { CanvasSession } from '@/canvas/session'
 import type { useCanvasStore } from '@/stores/canvas'
 import type { LeaferElement, Point, Tree } from '@/types'
 import type { PluginEventBus } from './events'
@@ -58,6 +59,7 @@ export interface PluginHooks {
 export interface ToolContext {
   tree: Tree
   store: ReturnType<typeof useCanvasStore>
+  session: CanvasSession
   isDrawing: Ref<boolean>
   startPoint: Ref<Point | null>
   currentElement: Ref<LeaferElement>

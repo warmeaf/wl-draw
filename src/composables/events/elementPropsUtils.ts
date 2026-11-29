@@ -3,9 +3,9 @@
  */
 
 import { Line, Text } from 'leafer-ui'
+import type { CanvasElementRecord } from '@/canvas/session'
 import type { ArrowType } from '@/components/common/ArrowPicker.vue'
 import { ELEMENT_TYPES, UI_CONSTANTS } from '@/constants'
-import type { CanvasObject } from '@/stores/canvas'
 import { getLineArrowType, getTextFillColor } from '@/utils/typeGuards'
 
 const DEFAULT_FILL_COLOR = '#ffffff'
@@ -31,7 +31,7 @@ function getTextElementProperties(text: Text): { textColor: string; fontSize: nu
   }
 }
 
-function getStandardElementProperties(obj: CanvasObject): {
+function getStandardElementProperties(obj: CanvasElementRecord): {
   strokeColor: string
   strokeWidth: number
   dashPattern?: number[] | undefined
@@ -65,7 +65,7 @@ function getStandardElementProperties(obj: CanvasObject): {
   }
 }
 
-export function getElementProperties(obj: CanvasObject): ElementProps {
+export function getElementProperties(obj: CanvasElementRecord): ElementProps {
   const fillColor = typeof obj.element.fill === 'string' ? obj.element.fill : DEFAULT_FILL_COLOR
 
   if (obj.type === ELEMENT_TYPES.TEXT && obj.element instanceof Text) {

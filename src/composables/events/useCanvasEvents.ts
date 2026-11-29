@@ -7,6 +7,7 @@ import { useThrottleFn } from '@vueuse/core'
 import type { App } from 'leafer-ui'
 import { DragEvent, MoveEvent, PointerEvent, Text } from 'leafer-ui'
 import { ref } from 'vue'
+import { canvasSession } from '@/canvas/session'
 import { ELEMENT_TYPES, TIMING, TOOL_TYPES, UI_CONSTANTS } from '@/constants'
 import { useHistory } from '@/plugins/composables/useHistory'
 import { pluginEventBus } from '@/plugins/events'
@@ -66,9 +67,7 @@ export function useCanvasEvents(
     if (!hasSingleSelection || !selectedElements[0]) return
 
     const selectedElement = selectedElements[0]
-    const canvasObject = store.objects.find(
-      (object) => object.element.innerId === selectedElement.innerId
-    )
+    const canvasObject = canvasSession.registry.getByInnerId(selectedElement.innerId)
 
     if (!canvasObject?.element) return
     if (canvasObject.type === ELEMENT_TYPES.IMAGE) return
@@ -234,7 +233,7 @@ export function useCanvasEvents(
   }
 
   function handleTextToolTap(objectCountBefore: number) {
-    const objectCountAfter = store.objects.length
+    const objectCountAfter = canvasSession.registry.size
     const hasNewTextObject = objectCountAfter > objectCountBefore
     if (hasNewTextObject) {
       addSnapshot()
@@ -254,7 +253,7 @@ export function useCanvasEvents(
       const plugin = await pluginRegistry.getByType(currentTool)
       if (!plugin || !plugin.capabilities?.handlesTap) return
 
-      const objectCountBefore = store.objects.length
+      const objectCountBefore = canvasSession.registry.size
 
       const toolInstance = await getToolInstance(currentTool)
       if (toolInstance?.handleTap) {
@@ -276,9 +275,7 @@ export function useCanvasEvents(
   function getSelectedObjectIds(): string[] {
     return app.editor.list
       .map((editorItem) => {
-        const canvasObject = store.objects.find(
-          (object) => object.element.innerId === editorItem.innerId
-        )
+        const canvasObject = canvasSession.registry.getByInnerId(editorItem.innerId)
         return canvasObject?.id
       })
       .filter((id): id is string => id !== undefined)
@@ -287,7 +284,7 @@ export function useCanvasEvents(
   function saveObjectDragStartPositions(selectedObjectIds: string[]) {
     drawingState.dragStartPositions.value.clear()
     for (const objectId of selectedObjectIds) {
-      const canvasObject = store.objects.find((object) => object.id === objectId)
+      const canvasObject = canvasSession.registry.get(objectId)
       if (canvasObject?.element) {
         drawingState.dragStartPositions.value.set(objectId, {
           x: canvasObject.element.x ?? DEFAULT_POSITION,

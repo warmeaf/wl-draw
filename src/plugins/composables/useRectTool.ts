@@ -5,6 +5,7 @@
 import type { DragEvent } from 'leafer-ui'
 import { Rect } from 'leafer-ui'
 import type { Ref } from 'vue'
+import type { CanvasSession } from '@/canvas/session'
 import { TOOL_TYPES } from '@/constants'
 import type { useCanvasStore } from '@/stores/canvas'
 import type { LeaferElement, Point, Tree } from '@/types'
@@ -16,6 +17,7 @@ const DEFAULT_STROKE_WIDTH = 0
 export function useRectTool(
   tree: Tree,
   store: ReturnType<typeof useCanvasStore>,
+  session: CanvasSession,
   startPoint: Ref<Point | null>,
   currentElement: Ref<LeaferElement>,
   isShiftPressed: Ref<boolean>
@@ -93,7 +95,7 @@ export function useRectTool(
     const isTooSmall = finalWidth < MINIMUM_RECT_SIZE || finalHeight < MINIMUM_RECT_SIZE
 
     if (isTooSmall) {
-      tree.remove(rect)
+      session.discardElement(rect)
       currentElement.value = null
       return true
     }
@@ -112,15 +114,10 @@ export function useRectTool(
       return
     }
 
-    const rectId = `rect-${Date.now()}`
-    store.addObject({
-      id: rectId,
-      type: 'rect',
-      element: rect,
-    })
+    const rectId = session.commitElement('rect', rect).id
 
     store.setTool(TOOL_TYPES.SELECT)
-    store.selectObject(rectId)
+    session.selectElement(rectId)
   }
 
   return {

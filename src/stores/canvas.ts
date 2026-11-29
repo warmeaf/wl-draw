@@ -2,9 +2,9 @@
  * Canvas store for managing drawing state, tools, objects, and history
  */
 
-import type { App } from 'leafer-ui'
 import { Ellipse, Image, Line, Path, Rect, Text } from 'leafer-ui'
 import { defineStore } from 'pinia'
+import { canvasSession } from '@/canvas/session'
 import { canvasConfig } from '@/config/canvas'
 import { ELEMENT_TYPES, TOOL_TYPES } from '@/constants'
 import type { LeaferElement, ToolType } from '@/types'
@@ -12,22 +12,12 @@ import type { ElementType } from '@/types/elementTypes'
 import type { HistorySnapshot } from '@/types/history'
 import { errorHandler } from '@/utils/errorHandler'
 
-export interface CanvasObject {
-  id: string
-  type: ElementType
-  element: NonNullable<LeaferElement>
-  [key: string]: unknown
-}
-
 export const useCanvasStore = defineStore('canvas', {
   state: () => ({
     currentTool: TOOL_TYPES.SELECT as ToolType,
     previousTool: null as ToolType | null,
 
     isPanningWithSpace: false,
-
-    appInstance: null as App | null,
-    objects: [] as CanvasObject[],
 
     zoom: canvasConfig.zoom.default,
     fillColor: canvasConfig.theme.fill,
@@ -60,48 +50,19 @@ export const useCanvasStore = defineStore('canvas', {
       this.setTool(toolToRestore)
     },
 
-    setAppInstance(app: App) {
-      this.appInstance = app
-    },
-
-    addObject(object: CanvasObject) {
-      this.objects.push(object)
-    },
-
-    removeObject(id: string) {
-      const index = this.objects.findIndex((obj) => obj.id === id)
-      if (index !== -1) {
-        const obj = this.objects[index]
-        if (obj) {
-          if (obj.element && this.appInstance?.tree && this.appInstance.editor) {
-            this.appInstance.tree.remove(obj.element)
-            this.appInstance.editor.cancel()
-          }
-          this.objects.splice(index, 1)
-        }
-      }
-    },
-
-    selectObject(id: string) {
-      const obj = this.objects.find((obj) => obj.id === id)
-      if (obj && this.appInstance?.editor) {
-        this.appInstance.editor.select(obj.element)
-      }
-    },
-
     updateZoom(delta: number) {
       const newZoom = Math.max(
         canvasConfig.zoom.min,
         Math.min(canvasConfig.zoom.max, this.zoom + delta)
       )
       this.zoom = newZoom
-      this.appInstance?.zoom(newZoom)
+      canvasSession.app?.zoom?.(newZoom)
     },
 
     setZoom(zoom: number) {
       const newZoom = Math.max(canvasConfig.zoom.min, Math.min(canvasConfig.zoom.max, zoom))
       this.zoom = newZoom
-      this.appInstance?.zoom(newZoom)
+      canvasSession.app?.zoom?.(newZoom)
     },
 
     // Style setters
@@ -126,7 +87,7 @@ export const useCanvasStore = defineStore('canvas', {
     },
 
     toSnapshot(): HistorySnapshot {
-      const objects = this.objects.map((obj) => {
+      const objects = canvasSession.registry.all().map((obj) => {
         const elementData = obj.element?.toJSON ? obj.element.toJSON() : null
         let clonedData: Record<string, unknown> | null = null
 
@@ -164,24 +125,12 @@ export const useCanvasStore = defineStore('canvas', {
     },
 
     clearCanvas() {
-      if (!this.appInstance?.tree) {
+      if (!canvasSession.isAttached) {
         errorHandler.handleCanvasError('Canvas not initialized')
         return false
       }
 
-      const tree = this.appInstance.tree
-
-      if (this.appInstance?.editor) {
-        this.appInstance.editor.cancel()
-      }
-
-      this.objects.forEach((obj) => {
-        if (obj.element && tree) {
-          tree.remove(obj.element)
-        }
-      })
-
-      this.objects = []
+      canvasSession.clear()
       return true
     },
 
@@ -220,7 +169,7 @@ export const useCanvasStore = defineStore('canvas', {
      * Type guard to validate element types during snapshot restoration.
      * Prevents invalid types from being restored, maintaining data integrity.
      */
-    isValidObjectType(type: string): type is CanvasObject['type'] {
+    isValidObjectType(type: string): type is ElementType {
       return (
         type === ELEMENT_TYPES.RECT ||
         type === ELEMENT_TYPES.CIRCLE ||
@@ -233,9 +182,7 @@ export const useCanvasStore = defineStore('canvas', {
     },
 
     restoreObjectsFromSnapshot(snapshot: HistorySnapshot) {
-      if (!this.appInstance?.tree) return
-
-      const tree = this.appInstance.tree
+      if (!canvasSession.isAttached) return
 
       snapshot.objects.forEach((objData) => {
         if (!objData.data || typeof objData.data !== 'object') return
@@ -254,14 +201,10 @@ export const useCanvasStore = defineStore('canvas', {
         }
 
         const element = this.createElementFromData(tag, clonedData)
+        const objectType = objData.type
 
-        if (element && this.isValidObjectType(objData.type)) {
-          tree.add(element)
-          this.objects.push({
-            id: objData.id,
-            type: objData.type,
-            element,
-          })
+        if (element && this.isValidObjectType(objectType)) {
+          canvasSession.addElement(objectType, element, objData.id)
         } else if (element) {
           errorHandler.warn(`Unknown object type: ${objData.type}`)
         }

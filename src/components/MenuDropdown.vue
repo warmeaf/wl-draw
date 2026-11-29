@@ -5,6 +5,7 @@
 <script setup lang="ts">
 import type { DropdownOption } from 'naive-ui'
 import { computed, h } from 'vue'
+import { canvasSession } from '@/canvas/session'
 import IconRenderer from '@/components/IconRenderer.vue'
 import { exportFormats } from '@/config/export'
 import { useExportTool } from '@/plugins/composables/useExportTool'
@@ -13,7 +14,7 @@ import { useCanvasStore } from '@/stores/canvas'
 
 const store = useCanvasStore()
 
-const tree = computed(() => store.appInstance?.tree ?? null)
+const tree = computed(() => canvasSession.tree)
 const exportPlugin = computed(() => pluginRegistry.getPluginMetadata('export'))
 const exportJsonPlugin = computed(() => pluginRegistry.getPluginMetadata('exportJson'))
 const exportTool = computed(() => {

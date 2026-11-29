@@ -5,6 +5,7 @@
 import type { DragEvent } from 'leafer-ui'
 import { Ellipse } from 'leafer-ui'
 import type { Ref } from 'vue'
+import type { CanvasSession } from '@/canvas/session'
 import { TOOL_TYPES } from '@/constants'
 import type { useCanvasStore } from '@/stores/canvas'
 import type { LeaferElement, Point, Tree } from '@/types'
@@ -16,6 +17,7 @@ const DEFAULT_STROKE_WIDTH = 0
 export function useCircleTool(
   tree: Tree,
   store: ReturnType<typeof useCanvasStore>,
+  session: CanvasSession,
   startPoint: Ref<Point | null>,
   currentElement: Ref<LeaferElement>,
   isShiftPressed: Ref<boolean>
@@ -95,7 +97,7 @@ export function useCircleTool(
     const isTooSmall = finalWidth < MINIMUM_ELLIPSE_SIZE || finalHeight < MINIMUM_ELLIPSE_SIZE
 
     if (isTooSmall) {
-      tree.remove(ellipse)
+      session.discardElement(ellipse)
       currentElement.value = null
       return true
     }
@@ -114,15 +116,10 @@ export function useCircleTool(
       return
     }
 
-    const circleId = `circle-${Date.now()}`
-    store.addObject({
-      id: circleId,
-      type: 'circle',
-      element: ellipse,
-    })
+    const circleId = session.commitElement('circle', ellipse).id
 
     store.setTool(TOOL_TYPES.SELECT)
-    store.selectObject(circleId)
+    session.selectElement(circleId)
   }
 
   return {

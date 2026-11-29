@@ -4,12 +4,17 @@
 
 import type { PointerEvent } from 'leafer-ui'
 import { Image } from 'leafer-ui'
+import type { CanvasSession } from '@/canvas/session'
 import { TOOL_TYPES } from '@/constants'
 import { useHistory } from '@/plugins/composables/useHistory'
 import type { useCanvasStore } from '@/stores/canvas'
 import type { Tree } from '@/types'
 
-export function useImageTool(tree: Tree, store: ReturnType<typeof useCanvasStore>) {
+export function useImageTool(
+  tree: Tree,
+  store: ReturnType<typeof useCanvasStore>,
+  session: CanvasSession
+) {
   const { addSnapshot } = useHistory()
 
   function handleTap(e: PointerEvent) {
@@ -34,17 +39,10 @@ export function useImageTool(tree: Tree, store: ReturnType<typeof useCanvasStore
           editable: true,
         })
 
-        tree.add(img)
-
-        const id = `image-${Date.now()}`
-        store.addObject({
-          id,
-          type: 'image',
-          element: img,
-        })
+        const id = session.addElement('image', img).id
 
         store.setTool(TOOL_TYPES.SELECT)
-        store.selectObject(id)
+        session.selectElement(id)
 
         addSnapshot()
       }

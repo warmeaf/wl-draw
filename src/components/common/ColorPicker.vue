@@ -49,22 +49,24 @@ function openColorPicker() {
 </template>
 
 <style scoped>
-:deep(.n-color-picker-trigger) {
+/* naive-ui >= 2.45 将触发器的类名改为 n-color-picker__fill / __value */
+:deep(.n-color-picker) {
   border: none !important;
 }
 
-:deep(.n-color-picker-trigger__value) {
+:deep(.n-color-picker__value) {
   font-size: 0 !important;
 }
 
-:deep(.n-color-picker-trigger .n-color-picker-trigger__fill) {
+:deep(.n-color-picker__fill) {
   left: 0;
   right: 0;
   top: 0;
   bottom: 0;
 }
 
-.circle :deep(.n-color-picker-trigger .n-color-picker-trigger__fill > div) {
+:deep(.n-color-picker.circle .n-color-picker__fill),
+:deep(.n-color-picker.circle .n-color-picker__fill > div) {
   border-radius: 50% !important;
 }
 </style>

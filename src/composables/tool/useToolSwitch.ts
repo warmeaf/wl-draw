@@ -182,27 +182,45 @@ export function useToolSwitch(
 ) {
   const store = useCanvasStore()
   let previousToolInstance: ToolInstance | null = null
+  let isRevertingTool = false
+
+  function revertToTool(tool: ToolType): void {
+    isRevertingTool = true
+    store.setTool(tool)
+  }
 
   watch(
     () => store.currentTool as ToolType,
     async (newTool, oldTool) => {
+      if (isRevertingTool) {
+        isRevertingTool = false
+        return
+      }
+
       try {
         if (oldTool) {
-          await deactivatePreviousTool(oldTool, previousToolInstance)
-        }
-
-        if (oldTool && newTool) {
           const canSwitch = await checkToolSwitchPermission(oldTool, newTool)
           if (!canSwitch) {
+            revertToTool(oldTool)
             return
           }
+        }
+
+        const newToolInstance = await getNewToolInstance(newTool, getToolInstance)
+        if (!newToolInstance) {
+          if (oldTool) {
+            revertToTool(oldTool)
+          }
+          return
+        }
+
+        if (oldTool) {
+          await deactivatePreviousTool(oldTool, previousToolInstance)
         }
 
         drawingState.resetState()
 
         await configureCanvasForTool(newTool, canvasMode)
-
-        const newToolInstance = await getNewToolInstance(newTool, getToolInstance)
 
         await activateNewToolPlugin(newTool)
 
@@ -216,6 +234,9 @@ export function useToolSwitch(
 
         hidePopoverIfPanTool(newTool, elementPopover)
       } catch (error) {
+        if (oldTool) {
+          revertToTool(oldTool)
+        }
         handleErrorWithContext(
           `Unexpected error during tool switch from "${oldTool || 'none'}" to "${newTool}"`,
           error,

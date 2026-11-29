@@ -44,8 +44,9 @@ export const builtinCommands: CommandDefinition[] = [
     label: '撤销',
     iconComponent: 'i-lucide-undo-2',
     shortcuts: ['Ctrl+KeyZ'],
-    run: () => {
+    run: (context) => {
       useHistory().undo()
+      context.elementPopover?.hidePopover()
     },
   },
   {
@@ -53,8 +54,9 @@ export const builtinCommands: CommandDefinition[] = [
     label: '重做',
     iconComponent: 'i-lucide-redo-2',
     shortcuts: ['Ctrl+Shift+KeyZ'],
-    run: () => {
+    run: (context) => {
       useHistory().redo()
+      context.elementPopover?.hidePopover()
     },
   },
   {

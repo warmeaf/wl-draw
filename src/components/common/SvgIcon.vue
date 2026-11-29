@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { ArrowType } from './ArrowPicker.vue'
+import type { ArrowType } from '@/types/arrow'
 
 interface Props {
   type: ArrowType

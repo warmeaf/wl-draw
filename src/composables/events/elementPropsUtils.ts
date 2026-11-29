@@ -4,14 +4,15 @@
 
 import { Line, Text } from 'leafer-ui'
 import type { CanvasElementRecord } from '@/canvas/session'
-import type { ArrowType } from '@/components/common/ArrowPicker.vue'
-import { ELEMENT_TYPES, UI_CONSTANTS } from '@/constants'
+import { ELEMENT_DEFAULTS } from '@/config/elementDefaults'
+import { ELEMENT_TYPES } from '@/constants'
+import type { ArrowType } from '@/types/arrow'
 import { getLineArrowType, getTextFillColor } from '@/utils/typeGuards'
 
-const DEFAULT_FILL_COLOR = '#ffffff'
-const DEFAULT_STROKE_COLOR = '#000000'
-const DEFAULT_STROKE_WIDTH = 0
-const DEFAULT_FONT_SIZE = 16
+const DEFAULT_FILL_COLOR = ELEMENT_DEFAULTS.fallbackFillColor
+const DEFAULT_STROKE_COLOR = ELEMENT_DEFAULTS.fallbackStrokeColor
+const DEFAULT_STROKE_WIDTH = ELEMENT_DEFAULTS.shapeStrokeWidth
+const DEFAULT_FONT_SIZE = ELEMENT_DEFAULTS.fontSize
 
 export interface ElementProps {
   fillColor: string
@@ -48,8 +49,8 @@ function getStandardElementProperties(obj: CanvasElementRecord): {
       ? (obj.element.dashPattern as number[])
       : undefined
 
-  let startArrow: ArrowType = 'none'
-  let endArrow: ArrowType = UI_CONSTANTS.DEFAULT_END_ARROW
+  let startArrow: ArrowType = ELEMENT_DEFAULTS.startArrow
+  let endArrow: ArrowType = ELEMENT_DEFAULTS.endArrow
 
   if (obj.type === ELEMENT_TYPES.ARROW && obj.element instanceof Line) {
     startArrow = getLineArrowType(obj.element, 'startArrow')
@@ -75,8 +76,8 @@ export function getElementProperties(obj: CanvasElementRecord): ElementProps {
       strokeColor: '',
       strokeWidth: 0,
       dashPattern: undefined,
-      startArrow: 'none' as ArrowType,
-      endArrow: UI_CONSTANTS.DEFAULT_END_ARROW,
+      startArrow: ELEMENT_DEFAULTS.startArrow,
+      endArrow: ELEMENT_DEFAULTS.endArrow,
       ...textProps,
     }
   }

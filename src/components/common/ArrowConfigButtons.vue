@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { ArrowType } from './ArrowPicker.vue'
+import { ELEMENT_DEFAULTS } from '@/config/elementDefaults'
+import type { ArrowType } from '@/types/arrow'
 
 interface Props {
   startArrow?: ArrowType
@@ -15,8 +16,8 @@ interface Emits {
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-const defaultStartArrow: ArrowType = 'none'
-const defaultEndArrow: ArrowType = 'arrow'
+const defaultStartArrow: ArrowType = ELEMENT_DEFAULTS.startArrow
+const defaultEndArrow: ArrowType = ELEMENT_DEFAULTS.endArrow
 
 const currentStartArrow = computed(() => props.startArrow ?? defaultStartArrow)
 const currentEndArrow = computed(() => props.endArrow ?? defaultEndArrow)

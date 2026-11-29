@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { ArrowType } from './common/ArrowPicker.vue'
+import { ELEMENT_DEFAULTS } from '@/config/elementDefaults'
+import type { ElementType } from '@/types'
+import type { ArrowType } from '@/types/arrow'
 
-type ElementType = 'rect' | 'circle' | 'line' | 'arrow' | 'pen' | 'text' | 'image' | null
+type StyleElementType = ElementType | null
 type StrokeType = 'solid' | 'dashed'
 
 interface Props {
-  elementType: ElementType
+  elementType: StyleElementType
   fillColor: string
   strokeColor: string
   strokeWidth: number
@@ -145,7 +147,7 @@ function handleFontSizeInput(value: number | null) {
   <template v-else-if="isTextElement">
     <ColorPicker
       size="small"
-      :value="textColor ?? '#000000'"
+      :value="textColor ?? ELEMENT_DEFAULTS.fallbackTextColor"
       @update:value="updateTextColor"
     />
     <n-popover :show-arrow="false" placement="bottom-start" trigger="click">

@@ -6,13 +6,12 @@ import type { DragEvent } from 'leafer-ui'
 import { Rect } from 'leafer-ui'
 import type { Ref } from 'vue'
 import type { CanvasSession } from '@/canvas/session'
+import { ELEMENT_DEFAULTS } from '@/config/elementDefaults'
 import { TOOL_TYPES } from '@/constants'
 import type { useCanvasStore } from '@/stores/canvas'
 import type { LeaferElement, Point, Tree } from '@/types'
 
 const MINIMUM_RECT_SIZE = 5
-const DEFAULT_STROKE_COLOR = '#000000'
-const DEFAULT_STROKE_WIDTH = 0
 
 export function useRectTool(
   tree: Tree,
@@ -31,8 +30,8 @@ export function useRectTool(
       width: 0,
       height: 0,
       fill: store.fillColor,
-      strokeWidth: DEFAULT_STROKE_WIDTH,
-      stroke: DEFAULT_STROKE_COLOR,
+      strokeWidth: ELEMENT_DEFAULTS.shapeStrokeWidth,
+      stroke: ELEMENT_DEFAULTS.fallbackStrokeColor,
       dashPattern: undefined,
       editable: true,
     })

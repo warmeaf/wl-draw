@@ -2,7 +2,8 @@
  * Property setters for different element types
  */
 
-import type { ArrowType } from '@/components/common/ArrowPicker.vue'
+import { ELEMENT_DEFAULTS } from '@/config/elementDefaults'
+import type { ArrowType } from '@/types/arrow'
 
 export interface ElementProps {
   fillColor?: string
@@ -30,13 +31,13 @@ export interface ElementPropertySetter {
   setProperties(props: ElementProps | undefined, refs: ElementPropertyRefs): void
 }
 
-const DEFAULT_FILL_COLOR = '#ffffff'
-const DEFAULT_STROKE_COLOR = '#000000'
-const DEFAULT_STROKE_WIDTH = 0
-const DEFAULT_START_ARROW: ArrowType = 'none'
-const DEFAULT_END_ARROW: ArrowType = 'arrow'
-const DEFAULT_TEXT_COLOR = '#000000'
-const DEFAULT_FONT_SIZE = 16
+const DEFAULT_FILL_COLOR = ELEMENT_DEFAULTS.fallbackFillColor
+const DEFAULT_STROKE_COLOR = ELEMENT_DEFAULTS.fallbackStrokeColor
+const DEFAULT_STROKE_WIDTH = ELEMENT_DEFAULTS.shapeStrokeWidth
+const DEFAULT_START_ARROW = ELEMENT_DEFAULTS.startArrow
+const DEFAULT_END_ARROW = ELEMENT_DEFAULTS.endArrow
+const DEFAULT_TEXT_COLOR = ELEMENT_DEFAULTS.fallbackTextColor
+const DEFAULT_FONT_SIZE = ELEMENT_DEFAULTS.fontSize
 
 class FillableElementPropertySetter implements ElementPropertySetter {
   setProperties(props: ElementProps | undefined, refs: ElementPropertyRefs): void {

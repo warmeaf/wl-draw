@@ -3,7 +3,7 @@
  */
 
 import type { Line, Text } from 'leafer-ui'
-import type { ArrowType } from '@/components/common/ArrowPicker.vue'
+import { type ArrowType, isArrowType } from '@/types/arrow'
 
 export function isString(value: unknown): value is string {
   return typeof value === 'string'
@@ -55,24 +55,7 @@ export function getNumberArrayProperty(
   return isNumberArray(value) ? value : undefined
 }
 
-export function isValidArrowType(value: unknown): value is ArrowType {
-  const validArrowTypes: ArrowType[] = [
-    'none',
-    'angle',
-    'angle-side',
-    'arrow',
-    'triangle',
-    'triangle-flip',
-    'circle',
-    'circle-line',
-    'square',
-    'square-line',
-    'diamond',
-    'diamond-line',
-    'mark',
-  ]
-  return isString(value) && validArrowTypes.includes(value as ArrowType)
-}
+export const isValidArrowType = isArrowType
 
 export function getArrowTypeProperty(
   obj: Record<string, unknown>,

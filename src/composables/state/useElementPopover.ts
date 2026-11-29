@@ -4,10 +4,11 @@
 
 import { useDebounceFn } from '@vueuse/core'
 import { ref } from 'vue'
-import type { ArrowType } from '@/components/common/ArrowPicker.vue'
+import { ELEMENT_DEFAULTS } from '@/config/elementDefaults'
 import { TIMING } from '@/constants'
 import { useHistory } from '@/plugins/composables/useHistory'
-import type { LeaferElement } from '@/types'
+import type { ElementType, LeaferElement } from '@/types'
+import type { ArrowType } from '@/types/arrow'
 import {
   type ElementPropertyRefs,
   type ElementProps,
@@ -15,15 +16,15 @@ import {
 } from './elementPropertySetters'
 import { createElementPropertyUpdaters } from './elementPropertyUpdaters'
 
-type ElementType = 'rect' | 'circle' | 'line' | 'arrow' | 'pen' | 'text' | 'image' | null
+type PopoverElementType = ElementType | null
 
-const DEFAULT_FILL_COLOR = '#ffffff'
-const DEFAULT_STROKE_COLOR = '#000000'
-const DEFAULT_STROKE_WIDTH = 0
-const DEFAULT_START_ARROW: ArrowType = 'none'
-const DEFAULT_END_ARROW: ArrowType = 'arrow'
-const DEFAULT_TEXT_COLOR = '#000000'
-const DEFAULT_FONT_SIZE = 16
+const DEFAULT_FILL_COLOR = ELEMENT_DEFAULTS.fallbackFillColor
+const DEFAULT_STROKE_COLOR = ELEMENT_DEFAULTS.fallbackStrokeColor
+const DEFAULT_STROKE_WIDTH = ELEMENT_DEFAULTS.shapeStrokeWidth
+const DEFAULT_START_ARROW: ArrowType = ELEMENT_DEFAULTS.startArrow
+const DEFAULT_END_ARROW: ArrowType = ELEMENT_DEFAULTS.endArrow
+const DEFAULT_TEXT_COLOR = ELEMENT_DEFAULTS.fallbackTextColor
+const DEFAULT_FONT_SIZE = ELEMENT_DEFAULTS.fontSize
 
 export function useElementPopover() {
   const { addSnapshot } = useHistory()
@@ -37,7 +38,7 @@ export function useElementPopover() {
   const popoverPositionX = ref(0)
   const popoverPositionY = ref(0)
 
-  const selectedElementType = ref<ElementType>(null)
+  const selectedElementType = ref<PopoverElementType>(null)
   const selectedElement = ref<LeaferElement>(null)
 
   const selectedElementFillColor = ref<string>(DEFAULT_FILL_COLOR)
@@ -52,7 +53,7 @@ export function useElementPopover() {
   function displayPopoverAt(
     x: number,
     y: number,
-    elementType?: ElementType,
+    elementType?: PopoverElementType,
     element?: LeaferElement | null,
     elementProps?: ElementProps
   ) {

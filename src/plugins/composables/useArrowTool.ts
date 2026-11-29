@@ -6,6 +6,7 @@ import type { DragEvent } from 'leafer-ui'
 import { Line } from 'leafer-ui'
 import type { Ref } from 'vue'
 import type { CanvasSession } from '@/canvas/session'
+import { ELEMENT_DEFAULTS } from '@/config/elementDefaults'
 import { TOOL_TYPES } from '@/constants'
 import type { useCanvasStore } from '@/stores/canvas'
 import type { LeaferElement, Point, Tree } from '@/types'
@@ -31,8 +32,8 @@ export function useArrowTool(
       stroke: store.strokeColor,
       strokeWidth: store.strokeWidth,
       dashPattern: undefined,
-      startArrow: 'none',
-      endArrow: 'arrow',
+      startArrow: ELEMENT_DEFAULTS.startArrow,
+      endArrow: ELEMENT_DEFAULTS.endArrow,
       editable: true,
     })
 

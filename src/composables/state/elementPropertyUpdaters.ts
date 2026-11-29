@@ -4,14 +4,14 @@
 
 import { Line, Text } from 'leafer-ui'
 import type { Ref } from 'vue'
-import type { ArrowType } from '@/components/common/ArrowPicker.vue'
-import type { LeaferElement } from '@/types'
+import type { ElementType, LeaferElement } from '@/types'
+import type { ArrowType } from '@/types/arrow'
 
-type ElementType = 'rect' | 'circle' | 'line' | 'arrow' | 'pen' | 'text' | 'image' | null
+type UpdaterElementType = ElementType | null
 
 interface ElementPropertyUpdaters {
   selectedElement: Ref<LeaferElement>
-  selectedElementType: Ref<ElementType>
+  selectedElementType: Ref<UpdaterElementType>
   selectedElementFillColor: Ref<string>
   selectedElementStrokeColor: Ref<string>
   selectedElementStrokeWidth: Ref<number>
@@ -25,7 +25,7 @@ interface ElementPropertyUpdaters {
 
 function isArrowElement(
   selectedElement: LeaferElement | null,
-  selectedElementType: ElementType
+  selectedElementType: UpdaterElementType
 ): boolean {
   return (
     selectedElement !== null && selectedElement instanceof Line && selectedElementType === 'arrow'

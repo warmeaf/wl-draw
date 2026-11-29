@@ -1,6 +1,9 @@
 import { inject } from 'vue'
 import { canvasSession } from '@/canvas/session'
-import type { useElementPopover } from '@/composables/state/useElementPopover'
+import {
+  type ElementPopoverApi,
+  elementPopoverKey,
+} from '@/composables/state/elementPopoverContext'
 import { useCanvasStore } from '@/stores/canvas'
 import { commandRegistry } from './registry'
 
@@ -10,10 +13,7 @@ import { commandRegistry } from './registry'
  */
 export function useCommandRunner(): (commandId: string) => Promise<boolean> {
   const store = useCanvasStore()
-  const elementPopover = inject<ReturnType<typeof useElementPopover> | undefined>(
-    'elementPopover',
-    undefined
-  )
+  const elementPopover = inject<ElementPopoverApi | undefined>(elementPopoverKey, undefined)
 
   return (commandId: string) =>
     commandRegistry.run(commandId, {

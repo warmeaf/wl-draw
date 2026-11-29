@@ -1,20 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-
-export type ArrowType =
-  | 'none'
-  | 'angle'
-  | 'angle-side'
-  | 'arrow'
-  | 'triangle'
-  | 'triangle-flip'
-  | 'circle'
-  | 'circle-line'
-  | 'square'
-  | 'square-line'
-  | 'diamond'
-  | 'diamond-line'
-  | 'mark'
+import { ARROW_TYPES, type ArrowType } from '@/types/arrow'
 
 interface Props {
   value: ArrowType
@@ -29,21 +15,7 @@ type Emits = {
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-const arrowTypes: ArrowType[] = [
-  'none',
-  'angle',
-  'angle-side',
-  'arrow',
-  'triangle',
-  'triangle-flip',
-  'circle',
-  'circle-line',
-  'square',
-  'square-line',
-  'diamond',
-  'diamond-line',
-  'mark',
-]
+const arrowTypes = ARROW_TYPES
 
 function handleSelect(type: ArrowType) {
   emit('update:value', type)

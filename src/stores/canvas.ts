@@ -6,6 +6,7 @@ import { Ellipse, Image, Line, Path, Rect, Text } from 'leafer-ui'
 import { defineStore } from 'pinia'
 import { canvasSession } from '@/canvas/session'
 import { canvasConfig } from '@/config/canvas'
+import { ELEMENT_DEFAULTS } from '@/config/elementDefaults'
 import { ELEMENT_TYPES, TOOL_TYPES } from '@/constants'
 import { createCanvasDocument, isCanvasDocument } from '@/history/document'
 import type { LeaferElement, ToolType } from '@/types'
@@ -21,11 +22,11 @@ export const useCanvasStore = defineStore('canvas', {
     isPanningWithSpace: false,
 
     zoom: canvasConfig.zoom.default,
-    fillColor: canvasConfig.theme.fill,
-    strokeColor: canvasConfig.theme.stroke,
-    strokeWidth: 2,
-    fontSize: 16,
-    textColor: canvasConfig.theme.text,
+    fillColor: ELEMENT_DEFAULTS.fillColor,
+    strokeColor: ELEMENT_DEFAULTS.strokeColor,
+    strokeWidth: ELEMENT_DEFAULTS.lineStrokeWidth as number,
+    fontSize: ELEMENT_DEFAULTS.fontSize as number,
+    textColor: ELEMENT_DEFAULTS.textColor,
   }),
 
   actions: {

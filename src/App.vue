@@ -5,6 +5,7 @@
 <script setup lang="ts">
 import type { GlobalThemeOverrides } from 'naive-ui'
 import { provide } from 'vue'
+import { elementPopoverKey } from '@/composables/state/elementPopoverContext'
 import { useElementPopover } from '@/composables/state/useElementPopover'
 import { themeColors } from '@/config/theme'
 
@@ -18,7 +19,7 @@ const themeOverrides: GlobalThemeOverrides = {
 }
 
 const elementPopover = useElementPopover()
-provide('elementPopover', elementPopover)
+provide(elementPopoverKey, elementPopover)
 </script>
 
 <template>

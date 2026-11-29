@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { App } from 'leafer-ui'
-import { inject, onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { canvasSession } from '@/canvas/session'
-import type { ArrowType } from '@/components/common/ArrowPicker.vue'
-import { useElementPopover } from '@/composables/state/useElementPopover'
+import { useElementPopoverContext } from '@/composables/state/elementPopoverContext'
 import { useCanvasTools } from '@/composables/useCanvasTools'
 import { canvasConfig } from '@/config/canvas'
 import { seedInitialSnapshot } from '@/history/initialize'
 import { useZoomTool } from '@/plugins/composables/useZoomTool'
 import { useCanvasStore } from '@/stores/canvas'
 import { useHistoryStore } from '@/stores/history'
+import type { ArrowType } from '@/types/arrow'
 import { calculateDashPattern } from '@/utils/stroke'
 
 import '@leafer-in/editor'
@@ -24,10 +24,7 @@ const canvasContainer = ref<HTMLElement | null>(null)
 const store = useCanvasStore()
 const historyStore = useHistoryStore()
 const { setupZoomKeyboardPrevention } = useZoomTool()
-const elementPopover = inject<ReturnType<typeof useElementPopover>>(
-  'elementPopover',
-  useElementPopover()
-)
+const elementPopover = useElementPopoverContext()
 
 let app: App | null = null
 let zoomKeyboardCleanup: (() => void) | null = null

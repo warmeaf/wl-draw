@@ -30,11 +30,7 @@ export function useCanvasTools(
     elementPopover,
     canvasContainer
   )
-  const keyboardShortcuts = useKeyboardShortcuts(
-    app,
-    toolInstance.createToolInstanceForPlugin,
-    elementPopover
-  )
+  const keyboardShortcuts = useKeyboardShortcuts(app, elementPopover)
 
   onBeforeUnmount(() => {
     canvasEvents.cleanup()

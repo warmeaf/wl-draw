@@ -11,6 +11,7 @@ export interface CanvasTreeLike {
 export interface CanvasEditorLike {
   select(element: CanvasElement): unknown
   cancel(): unknown
+  list?: Array<{ innerId: number }>
 }
 
 export interface CanvasAppLike {

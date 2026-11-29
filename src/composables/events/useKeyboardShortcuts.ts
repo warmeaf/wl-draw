@@ -6,32 +6,26 @@ import { useThrottleFn } from '@vueuse/core'
 import type { App } from 'leafer-ui'
 import { KeyEvent, ZoomEvent } from 'leafer-ui'
 import { ref } from 'vue'
+import { canvasSession } from '@/canvas/session'
+import { type CommandContext, commandRegistry } from '@/commands'
 import { TIMING, TOOL_TYPES } from '@/constants'
-import { useHistory } from '@/plugins/composables/useHistory'
-import { useZoomTool } from '@/plugins/composables/useZoomTool'
 import { pluginEventBus } from '@/plugins/events'
 import { pluginRegistry } from '@/plugins/registry'
 import { matchShortcut, type ParsedShortcut, parseShortcut } from '@/plugins/shortcut'
-import type { ToolInstance } from '@/plugins/types'
 import { useCanvasStore } from '@/stores/canvas'
 import type { ToolType } from '@/types'
 import { isValidToolType } from '@/types'
 import { errorHandler } from '@/utils/errorHandler'
 
 const SPACE_KEY_CODE = 'Space'
-const EXPORT_PLUGIN_IDS = ['export', 'exportJson'] as const
 
-type ShortcutActionType = ToolType | 'zoomIn' | 'zoomOut' | 'undo' | 'redo'
-type ShortcutMapping = Map<string, { pluginId: string; toolType: ShortcutActionType }>
+type ShortcutTarget = { kind: 'tool'; toolType: ToolType } | { kind: 'command'; commandId: string }
 
 export function useKeyboardShortcuts(
   app: App,
-  createToolInstanceForPlugin: (pluginId: string) => Promise<ToolInstance | null>,
   elementPopover?: ReturnType<typeof import('../state/useElementPopover').useElementPopover>
 ) {
   const store = useCanvasStore()
-  const { zoomIn, zoomOut } = useZoomTool(elementPopover)
-  const { undo, redo } = useHistory()
 
   const throttledEmitCanvasZoom = useThrottleFn((payload: { zoom: number }) => {
     pluginEventBus.emit('canvas:zoom', payload)
@@ -48,43 +42,47 @@ export function useKeyboardShortcuts(
       : parsedShortcut.key
   }
 
-  function isZoomAction(pluginType: string): pluginType is 'zoomIn' | 'zoomOut' {
-    return pluginType === 'zoomIn' || pluginType === 'zoomOut'
+  function addShortcut(
+    mapping: Map<string, ShortcutTarget>,
+    shortcut: string,
+    target: ShortcutTarget
+  ) {
+    const parsedShortcut = parseShortcut(shortcut)
+    if (!parsedShortcut) return
+    mapping.set(buildShortcutKeyString(parsedShortcut), target)
   }
 
-  function isHistoryAction(pluginType: string): pluginType is 'undo' | 'redo' {
-    return pluginType === 'undo' || pluginType === 'redo'
-  }
+  function createShortcutMapping(): Map<string, ShortcutTarget> {
+    const mapping = new Map<string, ShortcutTarget>()
 
-  function createShortcutMapping(): ShortcutMapping {
-    const shortcutMapping = new Map<string, { pluginId: string; toolType: ShortcutActionType }>()
-    const pluginsMetadata = pluginRegistry.getAllPluginMetadata()
+    for (const metadata of pluginRegistry.getAllPluginMetadata()) {
+      if (!metadata.shortcut || !isValidToolType(metadata.type)) continue
+      addShortcut(mapping, metadata.shortcut, {
+        kind: 'tool',
+        toolType: metadata.type,
+      })
+    }
 
-    for (const metadata of pluginsMetadata) {
-      if (!metadata.shortcut) continue
-
-      const parsedShortcut = parseShortcut(metadata.shortcut)
-      if (!parsedShortcut) continue
-
-      const shortcutKeyString = buildShortcutKeyString(parsedShortcut)
-      const shortcutEntry = {
-        pluginId: metadata.id,
-        toolType: metadata.type as ShortcutActionType,
-      }
-
-      if (isZoomAction(metadata.type)) {
-        shortcutMapping.set(shortcutKeyString, shortcutEntry)
-      } else if (isHistoryAction(metadata.type)) {
-        shortcutMapping.set(shortcutKeyString, shortcutEntry)
-      } else if (isValidToolType(metadata.type)) {
-        shortcutMapping.set(shortcutKeyString, shortcutEntry)
+    for (const command of commandRegistry.getAll()) {
+      for (const shortcut of command.shortcuts ?? []) {
+        addShortcut(mapping, shortcut, { kind: 'command', commandId: command.id })
       }
     }
 
-    return shortcutMapping
+    return mapping
   }
 
   const shortcutMapping = ref(createShortcutMapping())
+
+  function isEditableTarget(event: KeyboardEvent): boolean {
+    const target = event.target as HTMLElement | null
+    if (!target) return false
+    return (
+      target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      Boolean(target.isContentEditable)
+    )
+  }
 
   function handleSpaceKeyDown() {
     store.enablePanWithSpace()
@@ -94,98 +92,54 @@ export function useKeyboardShortcuts(
     store.disablePanWithSpace()
   }
 
-  function handleZoomAction(toolType: 'zoomIn' | 'zoomOut'): boolean {
-    if (toolType === 'zoomIn') {
-      zoomIn()
-      return true
+  async function runCommand(commandId: string): Promise<void> {
+    const context: CommandContext = {
+      store,
+      session: canvasSession,
+      elementPopover,
     }
-    if (toolType === 'zoomOut') {
-      zoomOut()
-      return true
-    }
-    return false
+    await commandRegistry.run(commandId, context)
   }
 
-  function handleHistoryAction(toolType: 'undo' | 'redo'): boolean {
-    if (toolType === 'undo') {
-      undo()
-      return true
-    }
-    if (toolType === 'redo') {
-      redo()
-      return true
-    }
-    return false
-  }
-
-  async function handleExportPluginAction(pluginId: string): Promise<boolean> {
-    try {
-      const plugin = await pluginRegistry.get(pluginId)
-      const isExportPlugin =
-        plugin && EXPORT_PLUGIN_IDS.includes(plugin.id as (typeof EXPORT_PLUGIN_IDS)[number])
-
-      if (!isExportPlugin) {
-        return false
-      }
-
-      const toolInstance = await createToolInstanceForPlugin(pluginId)
-      if (toolInstance?.onActivate) {
-        toolInstance.onActivate()
-      }
-      return true
-    } catch (error) {
-      errorHandler.handleRuntimeError(
-        `Failed to handle export plugin action`,
-        error instanceof Error ? error : undefined,
-        { pluginId, operation: 'handleExportPluginAction' }
-      )
-      return false
-    }
-  }
-
-  function handleToolSwitchAction(toolType: ShortcutActionType): boolean {
-    if (!isValidToolType(toolType)) {
-      return false
-    }
-
+  function runToolSwitch(toolType: ToolType): void {
     const isPanTool = toolType === TOOL_TYPES.PAN
-    const shouldPreventPanSwitch = isPanTool && store.isPanningWithSpace
-    if (shouldPreventPanSwitch) {
-      return false
+    if (isPanTool && store.isPanningWithSpace) {
+      return
     }
 
     store.setTool(toolType)
-    return true
   }
 
   async function processMatchedShortcut(
-    pluginId: string,
-    toolType: ShortcutActionType
+    shortcut: string,
+    target: ShortcutTarget
   ): Promise<boolean> {
-    if (isZoomAction(toolType)) {
-      return handleZoomAction(toolType)
-    }
+    pluginEventBus.emit('shortcut:triggered', {
+      shortcut,
+      toolType: target.kind === 'tool' ? target.toolType : target.commandId,
+    })
 
-    if (isHistoryAction(toolType)) {
-      return handleHistoryAction(toolType)
-    }
-
-    const handledExport = await handleExportPluginAction(pluginId)
-    if (handledExport) {
+    if (target.kind === 'tool') {
+      runToolSwitch(target.toolType)
       return true
     }
 
-    return handleToolSwitchAction(toolType)
+    await runCommand(target.commandId)
+    return true
   }
 
   async function handleKeyDown(event: KeyboardEvent) {
+    if (isEditableTarget(event)) {
+      return
+    }
+
     if (event.code === SPACE_KEY_CODE) {
       handleSpaceKeyDown()
       return
     }
 
     try {
-      for (const [shortcutKeyString, { pluginId, toolType }] of shortcutMapping.value.entries()) {
+      for (const [shortcutKeyString, target] of shortcutMapping.value.entries()) {
         const parsedShortcut = parseShortcut(shortcutKeyString)
         if (!parsedShortcut) continue
 
@@ -193,7 +147,7 @@ export function useKeyboardShortcuts(
         if (!isShortcutMatch) continue
 
         try {
-          const wasHandled = await processMatchedShortcut(pluginId, toolType)
+          const wasHandled = await processMatchedShortcut(shortcutKeyString, target)
           if (wasHandled) {
             return
           }
@@ -201,14 +155,14 @@ export function useKeyboardShortcuts(
           errorHandler.handleRuntimeError(
             `Failed to handle keyboard shortcut`,
             error instanceof Error ? error : undefined,
-            { shortcut: shortcutKeyString, pluginId, toolType, operation: 'handleKeyDown' }
+            { shortcut: shortcutKeyString, target, operation: 'handleKeyDown' }
           )
         }
         break
       }
     } catch (error) {
       errorHandler.handleRuntimeError(
-        `Failed to process keyboard shortcut`,
+        'Failed to process keyboard shortcut',
         error instanceof Error ? error : undefined,
         { operation: 'handleKeyDown' }
       )

@@ -3,7 +3,6 @@ import { App } from 'leafer-ui'
 import { inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { canvasSession } from '@/canvas/session'
 import type { ArrowType } from '@/components/common/ArrowPicker.vue'
-import { useDeleteTool } from '@/composables/features/useDeleteTool'
 import { useElementPopover } from '@/composables/state/useElementPopover'
 import { useCanvasTools } from '@/composables/useCanvasTools'
 import { canvasConfig } from '@/config/canvas'
@@ -31,7 +30,6 @@ const elementPopover = inject<ReturnType<typeof useElementPopover>>(
 )
 
 let app: App | null = null
-let deleteToolCleanup: (() => void) | null = null
 let zoomKeyboardCleanup: (() => void) | null = null
 
 const handleStrokeTypeChange = (type: 'solid' | 'dashed') => {
@@ -126,14 +124,12 @@ onMounted(() => {
   snap.enable(true)
 
   useCanvasTools(app, elementPopover, canvasContainer.value)
-  deleteToolCleanup = useDeleteTool(app, elementPopover)
 
   restoreCanvasFromHistory()
 })
 
 onBeforeUnmount(() => {
   zoomKeyboardCleanup?.()
-  deleteToolCleanup?.()
 
   if (app) {
     app.destroy()

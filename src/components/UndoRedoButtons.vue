@@ -1,26 +1,21 @@
-/**
- * Undo/Redo buttons component for toolbar
- */
-
 <script setup lang="ts">
 import { computed } from 'vue'
+import { commandRegistry, useCommandRunner } from '@/commands'
+import IconRenderer from '@/components/IconRenderer.vue'
 import { useHistory } from '@/plugins/composables/useHistory'
-import { pluginRegistry } from '@/plugins/registry'
 
-const { undo, redo, canUndo, canRedo } = useHistory()
+const { canUndo, canRedo } = useHistory()
+const runCommand = useCommandRunner()
 
-const undoPlugin = computed(() => pluginRegistry.getPluginMetadata('undo'))
-const redoPlugin = computed(() => pluginRegistry.getPluginMetadata('redo'))
-
-const undoUi = computed(() => undoPlugin.value?.ui)
-const redoUi = computed(() => redoPlugin.value?.ui)
+const undoCommand = computed(() => commandRegistry.get('undo'))
+const redoCommand = computed(() => commandRegistry.get('redo'))
 
 function performUndo() {
-  undo()
+  void runCommand('undo')
 }
 
 function performRedo() {
-  redo()
+  void runCommand('redo')
 }
 </script>
 
@@ -39,18 +34,16 @@ function performRedo() {
         >
           <template #icon>
             <IconRenderer
-              v-if="undoUi"
-              :name="undoUi.iconComponent"
+              :name="undoCommand?.iconComponent ?? 'i-lucide-undo-2'"
               :size="14"
             />
-            <IconRenderer v-else name="i-lucide-undo-2" :size="14" />
           </template>
         </n-button>
       </template>
       <template #default>
-        <span>{{ undoUi?.label || '撤销' }}</span>
-        <span v-if="undoPlugin?.shortcut" class="text-gray-400 text-xs ml-2">
-          {{ undoPlugin.shortcut }}
+        <span>{{ undoCommand?.label ?? '撤销' }}</span>
+        <span v-if="undoCommand?.shortcuts?.[0]" class="text-gray-400 text-xs ml-2">
+          {{ undoCommand.shortcuts[0] }}
         </span>
       </template>
     </n-tooltip>
@@ -66,21 +59,18 @@ function performRedo() {
         >
           <template #icon>
             <IconRenderer
-              v-if="redoUi"
-              :name="redoUi.iconComponent"
+              :name="redoCommand?.iconComponent ?? 'i-lucide-redo-2'"
               :size="14"
             />
-            <IconRenderer v-else name="i-lucide-redo-2" :size="14" />
           </template>
         </n-button>
       </template>
       <template #default>
-        <span>{{ redoUi?.label || '重做' }}</span>
-        <span v-if="redoPlugin?.shortcut" class="text-gray-400 text-xs ml-2">
-          {{ redoPlugin.shortcut }}
+        <span>{{ redoCommand?.label ?? '重做' }}</span>
+        <span v-if="redoCommand?.shortcuts?.[0]" class="text-gray-400 text-xs ml-2">
+          {{ redoCommand.shortcuts[0] }}
         </span>
       </template>
     </n-tooltip>
   </div>
 </template>
-

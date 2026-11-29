@@ -12,13 +12,9 @@ import { isValidToolType } from '@/types'
 const store = useCanvasStore()
 
 const tools = computed(() => {
-  const excludedTypes = ['export', 'zoomIn', 'zoomOut', 'redo', 'undo']
   return pluginRegistry
     .getAllPluginMetadata()
-    .filter(
-      (metadata) =>
-        metadata.ui && !excludedTypes.includes(metadata.type) && isValidToolType(metadata.type)
-    )
+    .filter((metadata) => metadata.ui && isValidToolType(metadata.type))
     .map((metadata) => {
       const ui = metadata.ui as NonNullable<typeof metadata.ui>
       const toolType = metadata.type

@@ -4,10 +4,9 @@
  */
 
 import { errorHandler } from '@/utils/errorHandler'
-import { initializeBuiltinPlugins, initializePiniaDependentPlugins } from './builtin'
+import { initializeBuiltinPlugins } from './builtin'
 
 let initialized = false
-let piniaPluginsInitialized = false
 
 export async function initializePlugins(): Promise<void> {
   if (initialized) {
@@ -17,16 +16,6 @@ export async function initializePlugins(): Promise<void> {
 
   await initializeBuiltinPlugins()
   initialized = true
-}
-
-export async function initializePluginsAfterPinia(): Promise<void> {
-  if (piniaPluginsInitialized) {
-    errorHandler.warn('Pinia-dependent plugins have already been initialized')
-    return
-  }
-
-  await initializePiniaDependentPlugins()
-  piniaPluginsInitialized = true
 }
 
 export { pluginEventBus, pluginEventManager } from './events'

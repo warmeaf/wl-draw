@@ -75,39 +75,6 @@ export function useToolInstance(app: App, drawingState: DrawingState) {
     return toolInstanceCache.get(toolType) || null
   }
 
-  async function createToolInstanceForPlugin(pluginId: string): Promise<ToolInstance | null> {
-    try {
-      const plugin = await pluginRegistry.get(pluginId)
-      if (!plugin) return null
-
-      if (!toolInstanceCache.has(pluginId)) {
-        try {
-          const instance = plugin.createTool(createToolContext())
-          toolInstanceCache.set(pluginId, instance)
-        } catch (error) {
-          errorHandler.handlePluginError(
-            pluginId,
-            `createTool failed for plugin "${pluginId}"`,
-            error instanceof Error ? error : undefined,
-            {
-              pluginName: plugin.name,
-              operation: 'createTool',
-            }
-          )
-          return null
-        }
-      }
-      return toolInstanceCache.get(pluginId) || null
-    } catch (error) {
-      errorHandler.handleRuntimeError(
-        `Failed to get plugin "${pluginId}"`,
-        error instanceof Error ? error : undefined,
-        { pluginId, operation: 'get' }
-      )
-      return null
-    }
-  }
-
   function destroyToolInstance(key: string): boolean {
     const instance = toolInstanceCache.get(key)
     if (instance) {
@@ -147,7 +114,6 @@ export function useToolInstance(app: App, drawingState: DrawingState) {
 
   return {
     getToolInstance,
-    createToolInstanceForPlugin,
     destroyToolInstance,
     destroyAllToolInstances,
     toolInstances: toolInstanceCache,

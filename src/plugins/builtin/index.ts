@@ -116,96 +116,6 @@ const lazyPluginMetadata: PluginMetadataInfo[] = [
       iconComponent: 'i-lucide-image',
     },
   },
-  {
-    id: 'export',
-    name: 'Export Tool',
-    type: 'export',
-    metadata: {
-      version: '1.0.0',
-      description: 'Export canvas as image',
-    },
-    category: 'utility',
-    ui: {
-      label: '导出图片',
-      iconComponent: 'i-lucide-image-down',
-    },
-    shortcut: 'Shift+KeyE',
-  },
-  {
-    id: 'exportJson',
-    name: 'Export JSON Tool',
-    type: 'exportJson',
-    metadata: {
-      version: '1.0.0',
-      description: 'Export canvas as JSON',
-    },
-    category: 'utility',
-    ui: {
-      label: '导出 JSON',
-      iconComponent: 'i-lucide-file-braces-corner',
-    },
-    shortcut: 'Shift+KeyJ',
-  },
-  {
-    id: 'undo',
-    name: 'Undo Tool',
-    type: 'undo',
-    metadata: {
-      version: '1.0.0',
-      description: 'Undo the last canvas operation',
-    },
-    category: 'utility',
-    ui: {
-      label: '撤销',
-      iconComponent: 'i-lucide-undo-2',
-    },
-    shortcut: 'Ctrl+KeyZ',
-  },
-  {
-    id: 'redo',
-    name: 'Redo Tool',
-    type: 'redo',
-    metadata: {
-      version: '1.0.0',
-      description: 'Redo the last undone operation',
-    },
-    category: 'utility',
-    ui: {
-      label: '重做',
-      iconComponent: 'i-lucide-redo-2',
-    },
-    shortcut: 'Ctrl+Shift+KeyZ',
-  },
-  {
-    id: 'zoomIn',
-    name: 'Zoom In Tool',
-    type: 'zoomIn',
-    metadata: {
-      version: '1.0.0',
-      description: 'Zoom in the canvas',
-    },
-    category: 'utility',
-    ui: {
-      label: '放大',
-      iconComponent: 'i-lucide-zoom-in',
-    },
-    shortcut: 'Ctrl+Equal',
-  },
-  {
-    id: 'zoomOut',
-    name: 'Zoom Out Tool',
-    type: 'zoomOut',
-    metadata: {
-      version: '1.0.0',
-      description: 'Zoom out the canvas',
-    },
-    category: 'utility',
-    ui: {
-      label: '缩小',
-      iconComponent: 'i-lucide-zoom-out',
-    },
-    shortcut: 'Ctrl+Minus',
-  },
 ]
 
 const lazyPluginLoaders: Map<string, LazyPluginLoader> = new Map([
@@ -216,12 +126,6 @@ const lazyPluginLoaders: Map<string, LazyPluginLoader> = new Map([
   ['pen', async () => (await import('./pen')).penPlugin],
   ['text', async () => (await import('./text')).textPlugin],
   ['image', async () => (await import('./image')).imagePlugin],
-  ['export', async () => (await import('./export')).exportPlugin],
-  ['exportJson', async () => (await import('./exportJson')).exportJsonPlugin],
-  ['undo', async () => (await import('./undo')).undoPlugin],
-  ['redo', async () => (await import('./redo')).redoPlugin],
-  ['zoomIn', async () => (await import('./zoomIn')).zoomInPlugin],
-  ['zoomOut', async () => (await import('./zoomOut')).zoomOutPlugin],
 ])
 
 export async function initializeBuiltinPlugins(): Promise<void> {
@@ -260,22 +164,5 @@ export async function initializeBuiltinPlugins(): Promise<void> {
     } else {
       errorHandler.warn(`Lazy loader not found for plugin "${metadata.id}"`)
     }
-  }
-}
-
-export async function initializePiniaDependentPlugins(): Promise<void> {
-  const { historyCachePlugin } = await import('./historyCache')
-  try {
-    await pluginRegistry.register(historyCachePlugin)
-  } catch (error) {
-    errorHandler.handlePluginError(
-      historyCachePlugin.id,
-      `Failed to register Pinia-dependent plugin: ${error instanceof Error ? error.message : String(error)}`,
-      error instanceof Error ? error : undefined,
-      {
-        pluginName: historyCachePlugin.name,
-        operation: 'register',
-      }
-    )
   }
 }

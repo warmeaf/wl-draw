@@ -1,44 +1,26 @@
 <script setup lang="ts">
-import { computed, inject } from 'vue'
-import { useElementPopover } from '@/composables/state/useElementPopover'
-import { canvasConfig } from '@/config/canvas'
-import { useZoomTool } from '@/plugins/composables/useZoomTool'
-import { pluginRegistry } from '@/plugins/registry'
+import { computed } from 'vue'
+import { commandRegistry, useCommandRunner } from '@/commands'
+import IconRenderer from '@/components/IconRenderer.vue'
 import { useCanvasStore } from '@/stores/canvas'
 
-const ZOOM_IN_TYPE = 'zoomIn'
-const ZOOM_OUT_TYPE = 'zoomOut'
-
-const elementPopover = inject<ReturnType<typeof useElementPopover>>(
-  'elementPopover',
-  useElementPopover()
-)
-
 const store = useCanvasStore()
-const { zoomIn, zoomOut, resetZoom } = useZoomTool(elementPopover)
+const runCommand = useCommandRunner()
 
 const zoomPercent = computed(() => Math.round(store.zoom * 100))
+const zoomOutCommand = computed(() => commandRegistry.get('zoomOut'))
+const zoomInCommand = computed(() => commandRegistry.get('zoomIn'))
 
-function getZoomPluginMetadata(pluginType: string) {
-  const metadata = pluginRegistry.getPluginMetadata(pluginType)
-  if (!metadata?.ui) return null
-  return {
-    type: metadata.type,
-    label: metadata.ui.label,
-    shortcut: metadata.shortcut,
-    iconName: metadata.ui.iconComponent,
-  }
+function zoomOut() {
+  void runCommand('zoomOut')
 }
 
-const zoomOutPlugin = computed(() => getZoomPluginMetadata(ZOOM_OUT_TYPE))
-const zoomInPlugin = computed(() => getZoomPluginMetadata(ZOOM_IN_TYPE))
+function zoomIn() {
+  void runCommand('zoomIn')
+}
 
-function handleZoomAction(zoomType: string) {
-  if (zoomType === ZOOM_IN_TYPE) {
-    zoomIn(canvasConfig.zoom.step)
-  } else if (zoomType === ZOOM_OUT_TYPE) {
-    zoomOut(canvasConfig.zoom.step)
-  }
+function resetZoom() {
+  void runCommand('zoomReset')
 }
 </script>
 
@@ -46,23 +28,18 @@ function handleZoomAction(zoomType: string) {
   <div
     class="flex items-center gap-2 p-2 shadow-sm backdrop-blur-md bg-white/70 border border-gray-200/50 rounded-full"
   >
-    <n-tooltip v-if="zoomOutPlugin" trigger="hover">
+    <n-tooltip v-if="zoomOutCommand" trigger="hover">
       <template #trigger>
-        <n-button
-          quaternary
-          size="small"
-          circle
-          @click="handleZoomAction(zoomOutPlugin.type)"
-        >
+        <n-button quaternary size="small" circle @click="zoomOut">
           <template #icon>
-            <IconRenderer :name="zoomOutPlugin.iconName" :size="14" />
+            <IconRenderer :name="zoomOutCommand.iconComponent ?? 'i-lucide-zoom-out'" :size="14" />
           </template>
         </n-button>
       </template>
       <template #default>
-        <span>{{ zoomOutPlugin.label }}</span>
-        <span v-if="zoomOutPlugin.shortcut" class="text-gray-400 text-xs ml-2">
-          {{ zoomOutPlugin.shortcut }}
+        <span>{{ zoomOutCommand.label }}</span>
+        <span v-if="zoomOutCommand.shortcuts?.[0]" class="text-gray-400 text-xs ml-2">
+          {{ zoomOutCommand.shortcuts[0] }}
         </span>
       </template>
     </n-tooltip>
@@ -76,23 +53,18 @@ function handleZoomAction(zoomType: string) {
         <span>点击重置到 100%</span>
       </template>
     </n-tooltip>
-    <n-tooltip v-if="zoomInPlugin" trigger="hover">
+    <n-tooltip v-if="zoomInCommand" trigger="hover">
       <template #trigger>
-        <n-button
-          quaternary
-          size="small"
-          circle
-          @click="handleZoomAction(zoomInPlugin.type)"
-        >
+        <n-button quaternary size="small" circle @click="zoomIn">
           <template #icon>
-            <IconRenderer :name="zoomInPlugin.iconName" :size="14" />
+            <IconRenderer :name="zoomInCommand.iconComponent ?? 'i-lucide-zoom-in'" :size="14" />
           </template>
         </n-button>
       </template>
       <template #default>
-        <span>{{ zoomInPlugin.label }}</span>
-        <span v-if="zoomInPlugin.shortcut" class="text-gray-400 text-xs ml-2">
-          {{ zoomInPlugin.shortcut }}
+        <span>{{ zoomInCommand.label }}</span>
+        <span v-if="zoomInCommand.shortcuts?.[0]" class="text-gray-400 text-xs ml-2">
+          {{ zoomInCommand.shortcuts[0] }}
         </span>
       </template>
     </n-tooltip>

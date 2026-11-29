@@ -7,6 +7,7 @@ import { defineStore } from 'pinia'
 import { canvasSession } from '@/canvas/session'
 import { canvasConfig } from '@/config/canvas'
 import { ELEMENT_TYPES, TOOL_TYPES } from '@/constants'
+import { createCanvasDocument, isCanvasDocument } from '@/history/document'
 import type { LeaferElement, ToolType } from '@/types'
 import type { ElementType } from '@/types/elementTypes'
 import type { HistorySnapshot } from '@/types/history'
@@ -107,21 +108,17 @@ export const useCanvasStore = defineStore('canvas', {
         }
       })
 
-      return {
-        version: '1.0.0',
-        metadata: {
-          exportedAt: new Date().toISOString(),
-          canvasZoom: this.zoom,
-          canvasStyles: {
-            fillColor: this.fillColor,
-            strokeColor: this.strokeColor,
-            strokeWidth: this.strokeWidth,
-            fontSize: this.fontSize,
-            textColor: this.textColor,
-          },
+      return createCanvasDocument({
+        zoom: this.zoom,
+        styles: {
+          fillColor: this.fillColor,
+          strokeColor: this.strokeColor,
+          strokeWidth: this.strokeWidth,
+          fontSize: this.fontSize,
+          textColor: this.textColor,
         },
         objects,
-      }
+      })
     },
 
     clearCanvas() {
@@ -220,6 +217,11 @@ export const useCanvasStore = defineStore('canvas', {
     },
 
     fromSnapshot(snapshot: HistorySnapshot) {
+      if (!isCanvasDocument(snapshot)) {
+        errorHandler.warn('Ignoring invalid canvas document')
+        return
+      }
+
       if (!this.clearCanvas()) return
 
       this.restoreObjectsFromSnapshot(snapshot)

@@ -1,3 +1,4 @@
+import { migrateCanvasDocument } from '@/history/document'
 import { checkIndexedDBSupport, loadSnapshots, saveSnapshots } from '@/plugins/utils/indexedDB'
 import { useHistoryStore } from '@/stores/history'
 import type { HistorySnapshot } from '@/types/history'
@@ -26,8 +27,18 @@ export async function installHistoryCache(): Promise<void> {
   try {
     const cachedSnapshots = await loadSnapshots()
     if (cachedSnapshots.length > 0) {
-      historyStore.snapshots = cachedSnapshots
-      historyStore.currentIndex = cachedSnapshots.length - 1
+      const validSnapshots = cachedSnapshots
+        .map((snapshot) => migrateCanvasDocument(snapshot))
+        .filter((snapshot): snapshot is HistorySnapshot => snapshot !== null)
+
+      if (validSnapshots.length !== cachedSnapshots.length) {
+        errorHandler.warn(
+          `Ignored ${cachedSnapshots.length - validSnapshots.length} invalid cached snapshots`
+        )
+      }
+
+      historyStore.snapshots = validSnapshots
+      historyStore.currentIndex = validSnapshots.length - 1
     }
   } catch (error) {
     errorHandler.handleRuntimeError(

@@ -1,29 +1,21 @@
 /**
- * History type definitions for canvas state snapshots
+ * History type aliases for the canonical CanvasDocument contract.
+ * New code should import from `@/history/document` directly.
  */
 
-export interface CanvasStyles {
-  fillColor: string
-  strokeColor: string
-  strokeWidth: number
-  fontSize: number
-  textColor: string
-}
+import type {
+  CanvasDocument,
+  CanvasDocumentMetadata,
+  CanvasDocumentObject,
+} from '@/history/document'
 
-export interface HistoryMetadata {
-  exportedAt: string
-  canvasZoom: number
-  canvasStyles: CanvasStyles
-}
+export type {
+  CanvasDocument,
+  CanvasDocumentMetadata,
+  CanvasDocumentObject,
+  CanvasStyles,
+} from '@/history/document'
 
-export interface HistoryObject {
-  id: string
-  type: string
-  data: unknown
-}
-
-export interface HistorySnapshot {
-  version: string
-  metadata: HistoryMetadata
-  objects: HistoryObject[]
-}
+export type HistorySnapshot = CanvasDocument
+export type HistoryMetadata = CanvasDocumentMetadata
+export type HistoryObject = CanvasDocumentObject

@@ -3,9 +3,6 @@ import {
   ArrowRight,
   Circle,
   CircleHelp,
-  FileCode,
-  FileCode2,
-  FileJson,
   FileJson2,
   Hand,
   Image,
@@ -69,10 +66,6 @@ const iconNameToComponentMap: Record<string, Component> = {
   'i-lucide-github': GithubIcon,
   'i-lucide-menu': Menu,
   'i-lucide-file-braces-corner': FileJson2,
-  FileJson2,
-  FileJson,
-  FileCode2,
-  FileCode,
 }
 
 const resolvedIconComponent = computed(() => {

@@ -1,6 +1,6 @@
 /**
- * Unified error handling system for the application
- * Provides centralized error logging and error type classification
+ * 集中式错误处理：业务代码只调用 handle* / warn，错误由这里统一送到用户可见层。
+ * 界面层通过 setReporter 注入 n-message-provider 的通知函数，内部细节对调用者隐藏。
  */
 
 export const ErrorCategory = {
@@ -10,16 +10,15 @@ export const ErrorCategory = {
   CANVAS: 'canvas',
   EXPORT: 'export',
 } as const
-
 export type ErrorCategoryValue = (typeof ErrorCategory)[keyof typeof ErrorCategory]
 
+/** 保留为兼容既有调用点的最后一个参数；用户文案不再依赖它。 */
 export const ErrorSeverity = {
   LOW: 'low',
   MEDIUM: 'medium',
   HIGH: 'high',
   CRITICAL: 'critical',
 } as const
-
 export type ErrorSeverityValue = (typeof ErrorSeverity)[keyof typeof ErrorSeverity]
 
 export interface ErrorContext {
@@ -29,12 +28,6 @@ export interface ErrorContext {
   [key: string]: unknown
 }
 
-export interface ErrorRecoverySuggestion {
-  action: string
-  description: string
-  example?: string
-}
-
 export interface AppError {
   category: ErrorCategoryValue
   message: string
@@ -42,130 +35,49 @@ export interface AppError {
   originalError?: Error
   severity?: ErrorSeverityValue
   context?: ErrorContext
-  recoverySuggestions?: ErrorRecoverySuggestion[]
+}
+
+export interface ErrorNotification {
+  text: string
+  type: 'error' | 'warning'
+}
+export type ErrorReporter = (notification: ErrorNotification) => void
+
+/** 分类对应的中文用户文案，不暴露英文内部术语。 */
+const USER_MESSAGE: Record<ErrorCategoryValue, string> = {
+  validation: '输入或配置有误，请检查后重试。',
+  runtime: '操作遇到问题，请重试或刷新页面。',
+  plugin: '功能加载失败，请重试或刷新页面。',
+  canvas: '画布操作失败，请重试。',
+  export: '导出失败，请重试。',
 }
 
 class ErrorHandler {
-  private formatErrorMessage(error: AppError): string {
-    const parts: string[] = []
-    const severity = error.severity ? `[${error.severity.toUpperCase()}]` : ''
-    const category = `[${error.category.toUpperCase()}]`
+  private reporter: ErrorReporter | null = null
 
-    if (severity) {
-      parts.push(severity)
-    }
-    parts.push(category)
-
-    if (error.context?.pluginId) {
-      parts.push(`Plugin "${error.context.pluginId}"`)
-    }
-
-    parts.push(error.message)
-
-    return parts.join(' ')
+  setReporter(reporter: ErrorReporter | null): void {
+    this.reporter = reporter
   }
 
-  private formatDetailedError(error: AppError): string {
-    const lines: string[] = []
-
-    lines.push(this.formatErrorMessage(error))
-
-    if (error.context) {
-      const contextInfo: string[] = []
-      if (error.context.pluginName) {
-        contextInfo.push(`Plugin Name: ${error.context.pluginName}`)
-      }
-      if (error.context.operation) {
-        contextInfo.push(`Operation: ${error.context.operation}`)
-      }
-      if (contextInfo.length > 0) {
-        lines.push(`Context: ${contextInfo.join(', ')}`)
-      }
-    }
-
-    if (error.recoverySuggestions && error.recoverySuggestions.length > 0) {
-      lines.push('Recovery Suggestions:')
-      error.recoverySuggestions.forEach((suggestion, index) => {
-        lines.push(`  ${index + 1}. ${suggestion.action}`)
-        lines.push(`     ${suggestion.description}`)
-        if (suggestion.example) {
-          lines.push(`     Example: ${suggestion.example}`)
-        }
-      })
-    }
-
-    return lines.join('\n')
-  }
-
-  private generateRecoverySuggestions(
-    category: ErrorCategoryValue,
-    context?: ErrorContext
-  ): ErrorRecoverySuggestion[] {
-    const suggestions: ErrorRecoverySuggestion[] = []
-
-    if (category === ErrorCategory.VALIDATION) {
-      if (context?.pluginId) {
-        suggestions.push({
-          action: 'Check plugin definition',
-          description: `Verify that plugin "${context.pluginId}" has all required fields properly defined`,
-          example: 'Ensure id, name, type, metadata, and createTool are all present',
-        })
-        suggestions.push({
-          action: 'Verify plugin metadata',
-          description:
-            'Check that metadata.version is set and dependencies are correctly specified',
-        })
-      } else {
-        suggestions.push({
-          action: 'Review plugin structure',
-          description: 'Ensure the plugin follows the ToolPlugin interface structure',
-        })
-      }
-    } else if (category === ErrorCategory.PLUGIN) {
-      suggestions.push({
-        action: 'Check plugin implementation',
-        description: 'Review the plugin code for runtime errors or missing dependencies',
-      })
-      if (context?.operation === 'onInstall') {
-        suggestions.push({
-          action: 'Review onInstall hook',
-          description:
-            'Check if the onInstall hook is throwing errors or accessing unavailable resources',
-        })
-      }
-    } else if (category === ErrorCategory.RUNTIME) {
-      suggestions.push({
-        action: 'Check console for details',
-        description: 'Review the full error stack trace for more information',
-      })
-    }
-
-    return suggestions
-  }
-
-  private logError(error: AppError): void {
-    const formattedMessage = this.formatDetailedError(error)
-    const logMessage = `\n${formattedMessage}`
-
-    if (error.originalError) {
-      console.error(logMessage, error.originalError, error.details)
-    } else {
-      console.error(logMessage, error.details)
-    }
-  }
-
-  private logWarning(message: string, details?: unknown): void {
-    console.warn(`[WARNING] ${message}`, details)
+  private report(
+    text: string,
+    type: 'error' | 'warning',
+    devMessage: string,
+    details?: unknown,
+    originalError?: Error
+  ): void {
+    this.reporter?.({ text, type })
+    console.error(`[WL Draw] ${devMessage}`, { details, originalError })
   }
 
   handleError(error: AppError): void {
-    const enhancedError: AppError = {
-      ...error,
-      recoverySuggestions:
-        error.recoverySuggestions ||
-        this.generateRecoverySuggestions(error.category, error.context),
-    }
-    this.logError(enhancedError)
+    this.report(
+      USER_MESSAGE[error.category],
+      'error',
+      `${error.category}: ${error.message}`,
+      error.details,
+      error.originalError
+    )
   }
 
   handleValidationError(
@@ -174,13 +86,7 @@ class ErrorHandler {
     context?: ErrorContext,
     severity?: ErrorSeverityValue
   ): void {
-    this.handleError({
-      category: ErrorCategory.VALIDATION,
-      message,
-      details,
-      context,
-      severity: severity || ErrorSeverity.MEDIUM,
-    })
+    this.handleError({ category: ErrorCategory.VALIDATION, message, details, context, severity })
   }
 
   handleRuntimeError(
@@ -194,7 +100,7 @@ class ErrorHandler {
       message,
       originalError: error,
       details,
-      severity: severity || ErrorSeverity.HIGH,
+      severity,
     })
   }
 
@@ -210,17 +116,12 @@ class ErrorHandler {
       message,
       originalError: error,
       context: { ...context, pluginId },
-      severity: severity || ErrorSeverity.MEDIUM,
+      severity,
     })
   }
 
   handleCanvasError(message: string, details?: unknown, severity?: ErrorSeverityValue): void {
-    this.handleError({
-      category: ErrorCategory.CANVAS,
-      message,
-      details,
-      severity: severity || ErrorSeverity.MEDIUM,
-    })
+    this.handleError({ category: ErrorCategory.CANVAS, message, details, severity })
   }
 
   handleExportError(
@@ -234,12 +135,12 @@ class ErrorHandler {
       message,
       originalError: error,
       details,
-      severity: severity || ErrorSeverity.LOW,
+      severity,
     })
   }
 
   warn(message: string, details?: unknown): void {
-    this.logWarning(message, details)
+    this.report('部分功能可能未按预期运行，请留意。', 'warning', `warn: ${message}`, details)
   }
 }
 

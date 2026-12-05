@@ -1,7 +1,3 @@
-/**
- * Theme color configuration for the application
- */
-
 export const themeColors = {
   primary: '#4FC3F7',
   primaryHover: '#29B6F6',

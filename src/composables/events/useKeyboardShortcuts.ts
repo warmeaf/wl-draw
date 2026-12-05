@@ -6,8 +6,8 @@ import { useThrottleFn } from '@vueuse/core'
 import type { App } from 'leafer-ui'
 import { KeyEvent, ZoomEvent } from 'leafer-ui'
 import { ref } from 'vue'
-import { canvasSession } from '@/canvas/session'
-import { type CommandContext, commandRegistry } from '@/commands'
+import { commandRegistry } from '@/commands'
+import { createCommandContext } from '@/commands/context'
 import { TIMING, TOOL_TYPES } from '@/constants'
 import { pluginEventBus } from '@/plugins/events'
 import { pluginRegistry } from '@/plugins/registry'
@@ -84,12 +84,7 @@ export function useKeyboardShortcuts(
   }
 
   async function runCommand(commandId: string): Promise<void> {
-    const context: CommandContext = {
-      store,
-      session: canvasSession,
-      elementPopover,
-    }
-    await commandRegistry.run(commandId, context)
+    await commandRegistry.run(commandId, createCommandContext(elementPopover))
   }
 
   function runToolSwitch(toolType: ToolType): void {

@@ -1,7 +1,3 @@
-/**
- * Property setters for different element types
- */
-
 import { ELEMENT_DEFAULTS } from '@/config/elementDefaults'
 import type { ArrowType } from '@/types/arrow'
 

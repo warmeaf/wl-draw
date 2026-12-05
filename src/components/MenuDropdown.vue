@@ -1,25 +1,27 @@
 <script setup lang="ts">
 import type { DropdownOption } from 'naive-ui'
 import { computed, h } from 'vue'
-import { commandRegistry, useCommandRunner } from '@/commands'
 import IconRenderer from '@/components/IconRenderer.vue'
+import { useRegisteredCommand } from '@/composables/useCommandCatalog'
+import { useCommandFeedback } from '@/composables/useCommandFeedback'
 
 type MenuOption = DropdownOption & { shortcut?: string; iconComponent?: string }
 
-const runCommand = useCommandRunner()
+const runWithFeedback = useCommandFeedback()
 
-const exportPng = computed(() => commandRegistry.get('exportPng'))
-const exportJpg = computed(() => commandRegistry.get('exportJpg'))
-const exportJson = computed(() => commandRegistry.get('exportJson'))
+const exportPng = useRegisteredCommand('exportPng')
+const exportJpg = useRegisteredCommand('exportJpg')
+const exportJson = useRegisteredCommand('exportJson')
+const hasExportCommands = computed(() =>
+  Boolean(exportPng.value || exportJpg.value || exportJson.value)
+)
 
 const dropdownOptions = computed<MenuOption[]>(() => {
-  const pngCommand = exportPng.value
-  if (!pngCommand) {
-    return []
-  }
+  const options: MenuOption[] = []
 
-  const options: MenuOption[] = [
-    {
+  const pngCommand = exportPng.value
+  if (pngCommand) {
+    options.push({
       label: pngCommand.label,
       key: 'exportPng',
       shortcut: pngCommand.shortcuts?.[0],
@@ -28,8 +30,8 @@ const dropdownOptions = computed<MenuOption[]>(() => {
         { label: 'PNG', key: 'exportPng' },
         { label: exportJpg.value?.label ?? 'JPG', key: 'exportJpg' },
       ],
-    },
-  ]
+    })
+  }
 
   const jsonCommand = exportJson.value
   if (jsonCommand) {
@@ -41,11 +43,14 @@ const dropdownOptions = computed<MenuOption[]>(() => {
     })
   }
 
+  if (options.length === 0) {
+    return [{ label: '暂无可用命令', key: 'empty', disabled: true }]
+  }
+
   options.push(
     { type: 'divider' },
     { label: 'GitHub', key: 'github', iconComponent: 'i-lucide-github' }
   )
-
   return options
 })
 
@@ -64,30 +69,10 @@ function renderLabel(option: MenuOption) {
     ? h(IconRenderer, { name: option.iconComponent, size: 14 })
     : null
 
-  return h(
-    'div',
-    {
-      class: 'flex items-center justify-between gap-4',
-    },
-    [
-      h(
-        'div',
-        {
-          class: 'flex items-center gap-2',
-        },
-        [iconContent, h('span', labelContent)]
-      ),
-      option.shortcut
-        ? h(
-            'span',
-            {
-              class: 'text-gray-400 text-xs',
-            },
-            option.shortcut
-          )
-        : null,
-    ]
-  )
+  return h('div', { class: 'flex items-center justify-between gap-4' }, [
+    h('div', { class: 'flex items-center gap-2' }, [iconContent, h('span', labelContent)]),
+    option.shortcut ? h('span', { class: 'text-gray-400 text-xs' }, option.shortcut) : null,
+  ])
 }
 
 const GITHUB_URL = 'https://github.com/warmeaf/wl-draw/'
@@ -96,30 +81,28 @@ function openGitHub() {
   window.open(GITHUB_URL, '_blank')
 }
 
-function handleSelect(key: string) {
+async function handleSelect(key: string) {
   if (key === 'github') {
     openGitHub()
     return
   }
-
-  void runCommand(key)
+  await runWithFeedback(key, '操作已完成', '命令不可用，请重试')
 }
 </script>
 
 <template>
-  <div
-    class="flex items-center gap-2 p-2 shadow-sm backdrop-blur-md bg-white/70 border border-gray-200/50 rounded-full"
-  >
+  <div class="toolbar-pill">
+    <span v-if="!hasExportCommands" class="text-xs text-gray-400 px-2">暂无可用命令</span>
     <n-dropdown
+      v-else
       :options="dropdownOptions"
       placement="bottom-start"
       trigger="click"
       size="small"
       :render-label="renderLabel"
       @select="handleSelect"
-      :disabled="!exportPng"
     >
-      <n-button size="small" circle quaternary>
+      <n-button size="small" circle quaternary aria-label="打开菜单">
         <template #icon>
           <IconRenderer name="i-lucide-menu" class="text-sm" />
         </template>

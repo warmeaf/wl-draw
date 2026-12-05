@@ -1,72 +1,67 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { commandRegistry, useCommandRunner } from '@/commands'
+import HintTooltip from '@/components/common/HintTooltip.vue'
 import IconRenderer from '@/components/IconRenderer.vue'
+import { useRegisteredCommand } from '@/composables/useCommandCatalog'
+import { useCommandFeedback } from '@/composables/useCommandFeedback'
+import { canvasConfig } from '@/config/canvas'
 import { useCanvasStore } from '@/stores/canvas'
 
 const store = useCanvasStore()
-const runCommand = useCommandRunner()
+const runWithFeedback = useCommandFeedback()
 
 const zoomPercent = computed(() => Math.round(store.zoom * 100))
-const zoomOutCommand = computed(() => commandRegistry.get('zoomOut'))
-const zoomInCommand = computed(() => commandRegistry.get('zoomIn'))
+const defaultZoomPercent = Math.round(canvasConfig.zoom.default * 100)
+const zoomOutCommand = useRegisteredCommand('zoomOut')
+const zoomInCommand = useRegisteredCommand('zoomIn')
 
-function zoomOut() {
-  void runCommand('zoomOut')
+async function zoomOut() {
+  await runWithFeedback('zoomOut', '已缩小', '缩小命令不可用')
 }
 
-function zoomIn() {
-  void runCommand('zoomIn')
+async function zoomIn() {
+  await runWithFeedback('zoomIn', '已放大', '放大命令不可用')
 }
 
-function resetZoom() {
-  void runCommand('zoomReset')
+async function resetZoom() {
+  await runWithFeedback('zoomReset', '已重置缩放', '缩放命令不可用')
 }
 </script>
 
 <template>
-  <div
-    class="flex items-center gap-2 p-2 shadow-sm backdrop-blur-md bg-white/70 border border-gray-200/50 rounded-full"
-  >
-    <n-tooltip v-if="zoomOutCommand" trigger="hover">
-      <template #trigger>
-        <n-button quaternary size="small" circle @click="zoomOut">
-          <template #icon>
-            <IconRenderer :name="zoomOutCommand.iconComponent ?? 'i-lucide-zoom-out'" :size="14" />
-          </template>
-        </n-button>
-      </template>
-      <template #default>
-        <span>{{ zoomOutCommand.label }}</span>
-        <span v-if="zoomOutCommand.shortcuts?.[0]" class="text-gray-400 text-xs ml-2">
-          {{ zoomOutCommand.shortcuts[0] }}
-        </span>
-      </template>
-    </n-tooltip>
-    <n-tooltip trigger="hover">
-      <template #trigger>
-        <n-button quaternary size="small" style="width: 60px" @click="resetZoom">
-          {{ zoomPercent }}%
-        </n-button>
-      </template>
-      <template #default>
-        <span>点击重置到 100%</span>
-      </template>
-    </n-tooltip>
-    <n-tooltip v-if="zoomInCommand" trigger="hover">
-      <template #trigger>
-        <n-button quaternary size="small" circle @click="zoomIn">
-          <template #icon>
-            <IconRenderer :name="zoomInCommand.iconComponent ?? 'i-lucide-zoom-in'" :size="14" />
-          </template>
-        </n-button>
-      </template>
-      <template #default>
-        <span>{{ zoomInCommand.label }}</span>
-        <span v-if="zoomInCommand.shortcuts?.[0]" class="text-gray-400 text-xs ml-2">
-          {{ zoomInCommand.shortcuts[0] }}
-        </span>
-      </template>
-    </n-tooltip>
+  <div class="toolbar-pill">
+    <HintTooltip
+      v-if="zoomOutCommand"
+      :label="zoomOutCommand.label"
+      :shortcut="zoomOutCommand.shortcuts?.[0]"
+    >
+      <n-button quaternary size="small" circle aria-label="缩小" @click="zoomOut">
+        <template #icon>
+          <IconRenderer :name="zoomOutCommand.iconComponent ?? 'i-lucide-zoom-out'" :size="14" />
+        </template>
+      </n-button>
+    </HintTooltip>
+    <HintTooltip :label="`点击重置到 ${defaultZoomPercent}%`">
+      <n-button
+        quaternary
+        size="small"
+        class="zoom-readout"
+        aria-label="重置缩放"
+        @click="resetZoom"
+      >
+        {{ zoomPercent }}%
+      </n-button>
+    </HintTooltip>
+    <HintTooltip
+      v-if="zoomInCommand"
+      :label="zoomInCommand.label"
+      :shortcut="zoomInCommand.shortcuts?.[0]"
+    >
+      <n-button quaternary size="small" circle aria-label="放大" @click="zoomIn">
+        <template #icon>
+          <IconRenderer :name="zoomInCommand.iconComponent ?? 'i-lucide-zoom-in'" :size="14" />
+        </template>
+      </n-button>
+    </HintTooltip>
   </div>
 </template>

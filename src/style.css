@@ -1,5 +1,19 @@
-/**
- * Global stylesheet importing Tailwind CSS.
- */
-
 @import "tailwindcss";
+
+/* 工具栏胶囊：四个组件共享的同一来源。 */
+.toolbar-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid rgb(229 231 235 / 0.5);
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.7);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  backdrop-filter: blur(12px);
+}
+
+/* 缩放读数：固定最小宽度，避免百分比变化时工具栏抖动。 */
+.zoom-readout {
+  min-width: 60px;
+}

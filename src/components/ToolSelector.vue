@@ -1,9 +1,6 @@
-/**
- * Tool selector component for choosing drawing tools
- */
-
 <script setup lang="ts">
 import { computed } from 'vue'
+import HintTooltip from '@/components/common/HintTooltip.vue'
 import { pluginRegistry } from '@/plugins/registry'
 import { useCanvasStore } from '@/stores/canvas'
 import type { ToolType } from '@/types'
@@ -39,31 +36,23 @@ function handleToolClick(toolType: ToolType) {
 </script>
 
 <template>
-  <div
-    class="flex items-center gap-2 p-2 shadow-sm backdrop-blur-md bg-white/70 border border-gray-200/50 rounded-full"
-  >
+  <div class="toolbar-pill">
+    <span v-if="tools.length === 0" class="text-xs text-gray-400 px-2">暂无可用工具</span>
     <template v-for="tool in tools" :key="tool.type">
-      <n-tooltip trigger="hover">
-        <template #trigger>
-          <n-button
-            :type="currentTool === tool.type ? 'primary' : undefined"
-            :quaternary="currentTool !== tool.type"
-            size="small"
-            circle
-            @click="handleToolClick(tool.type)"
-          >
-            <template #icon>
-              <IconRenderer :name="tool.iconName" :size="16" />
-            </template>
-          </n-button>
-        </template>
-        <template #default>
-          <span>{{ tool.label }}</span>
-          <span v-if="tool.shortcut" class="text-gray-400 text-xs ml-2">
-            {{ tool.shortcut }}
-          </span>
-        </template>
-      </n-tooltip>
+      <HintTooltip :label="tool.label" :shortcut="tool.shortcut">
+        <n-button
+          :type="currentTool === tool.type ? 'primary' : undefined"
+          :quaternary="currentTool !== tool.type"
+          size="small"
+          circle
+          :aria-label="tool.label"
+          @click="handleToolClick(tool.type)"
+        >
+          <template #icon>
+            <IconRenderer :name="tool.iconName" :size="16" />
+          </template>
+        </n-button>
+      </HintTooltip>
       <n-divider v-if="tool.dividerAfter" vertical />
     </template>
   </div>

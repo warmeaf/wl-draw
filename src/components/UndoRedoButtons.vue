@@ -1,76 +1,61 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { commandRegistry, useCommandRunner } from '@/commands'
+import HintTooltip from '@/components/common/HintTooltip.vue'
 import IconRenderer from '@/components/IconRenderer.vue'
+import { useRegisteredCommand } from '@/composables/useCommandCatalog'
+import { useCommandFeedback } from '@/composables/useCommandFeedback'
 import { useHistory } from '@/plugins/composables/useHistory'
 
 const { canUndo, canRedo } = useHistory()
-const runCommand = useCommandRunner()
+const runWithFeedback = useCommandFeedback()
 
-const undoCommand = computed(() => commandRegistry.get('undo'))
-const redoCommand = computed(() => commandRegistry.get('redo'))
+const undoCommand = useRegisteredCommand('undo')
+const redoCommand = useRegisteredCommand('redo')
 
-function performUndo() {
-  void runCommand('undo')
+async function performUndo() {
+  await runWithFeedback('undo', '已撤销', '撤销命令不可用')
 }
 
-function performRedo() {
-  void runCommand('redo')
+async function performRedo() {
+  await runWithFeedback('redo', '已重做', '重做命令不可用')
 }
 </script>
 
 <template>
-  <div
-    class="flex items-center gap-2 p-2 shadow-sm backdrop-blur-md bg-white/70 border border-gray-200/50 rounded-full"
-  >
-    <n-tooltip trigger="hover">
-      <template #trigger>
-        <n-button
-          size="small"
-          circle
-          quaternary
-          :disabled="!canUndo"
-          @click="performUndo"
-        >
-          <template #icon>
-            <IconRenderer
-              :name="undoCommand?.iconComponent ?? 'i-lucide-undo-2'"
-              :size="14"
-            />
-          </template>
-        </n-button>
-      </template>
-      <template #default>
-        <span>{{ undoCommand?.label ?? '撤销' }}</span>
-        <span v-if="undoCommand?.shortcuts?.[0]" class="text-gray-400 text-xs ml-2">
-          {{ undoCommand.shortcuts[0] }}
-        </span>
-      </template>
-    </n-tooltip>
+  <div class="toolbar-pill">
+    <HintTooltip :label="undoCommand?.label ?? '撤销'" :shortcut="undoCommand?.shortcuts?.[0]">
+      <n-button
+        size="small"
+        circle
+        quaternary
+        :disabled="!canUndo"
+        aria-label="撤销"
+        @click="performUndo"
+      >
+        <template #icon>
+          <IconRenderer
+            :name="undoCommand?.iconComponent ?? 'i-lucide-undo-2'"
+            :size="14"
+          />
+        </template>
+      </n-button>
+    </HintTooltip>
 
-    <n-tooltip trigger="hover">
-      <template #trigger>
-        <n-button
-          size="small"
-          circle
-          quaternary
-          :disabled="!canRedo"
-          @click="performRedo"
-        >
-          <template #icon>
-            <IconRenderer
-              :name="redoCommand?.iconComponent ?? 'i-lucide-redo-2'"
-              :size="14"
-            />
-          </template>
-        </n-button>
-      </template>
-      <template #default>
-        <span>{{ redoCommand?.label ?? '重做' }}</span>
-        <span v-if="redoCommand?.shortcuts?.[0]" class="text-gray-400 text-xs ml-2">
-          {{ redoCommand.shortcuts[0] }}
-        </span>
-      </template>
-    </n-tooltip>
+    <HintTooltip :label="redoCommand?.label ?? '重做'" :shortcut="redoCommand?.shortcuts?.[0]">
+      <n-button
+        size="small"
+        circle
+        quaternary
+        :disabled="!canRedo"
+        aria-label="重做"
+        @click="performRedo"
+      >
+        <template #icon>
+          <IconRenderer
+            :name="redoCommand?.iconComponent ?? 'i-lucide-redo-2'"
+            :size="14"
+          />
+        </template>
+      </n-button>
+    </HintTooltip>
   </div>
 </template>

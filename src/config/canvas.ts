@@ -1,7 +1,3 @@
-/**
- * Canvas configuration constants for zoom, wheel, and other canvas settings
- */
-
 import { themeColors } from './theme'
 
 export const canvasConfig = {

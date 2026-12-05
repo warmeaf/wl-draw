@@ -10,7 +10,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  size: 48,
+  size: 18,
   color: 'currentColor',
   direction: 'right',
 })

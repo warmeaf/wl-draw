@@ -12,6 +12,8 @@ export const ELEMENT_DEFAULTS = {
   shapeStrokeWidth: 0,
   textColor: themeColors.text,
   fontSize: 16,
+  minFontSize: 8,
+  maxFontSize: 200,
   startArrow: 'none' as ArrowType,
   endArrow: 'arrow' as ArrowType,
 

@@ -1,7 +1,3 @@
-/**
- * Utility functions for updating element properties in the popover
- */
-
 import { Line, Text } from 'leafer-ui'
 import type { Ref } from 'vue'
 import type { ElementType, LeaferElement } from '@/types'

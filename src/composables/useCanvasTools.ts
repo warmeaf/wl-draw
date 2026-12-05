@@ -1,8 +1,3 @@
-/**
- * Canvas tools composable for handling drawing tools and mouse interactions
- * Main entry point that composes all tool-related composables
- */
-
 import type { App } from 'leafer-ui'
 import { onBeforeUnmount } from 'vue'
 import { useCanvasEvents } from '@/composables/events/useCanvasEvents'

@@ -1,72 +1,66 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-
 interface Props {
   value: string
   size?: 'small' | 'medium' | 'large'
   circle?: boolean
 }
 
-type Emits = {
-  'update:value': [value: string]
-}
+type Emits = { 'update:value': [value: string] }
 
 const props = withDefaults(defineProps<Props>(), {
   size: 'small',
   circle: true,
 })
-
 const emit = defineEmits<Emits>()
 
-function updateColor(color: string) {
-  emit('update:value', color)
-}
-
-const isColorPickerVisible = ref(false)
-
-function openColorPicker() {
-  isColorPickerVisible.value = true
+function updateColor(value: string | null) {
+  if (value !== null) emit('update:value', value)
 }
 </script>
 
 <template>
-  <n-button quaternary size="small" :circle="props.circle" @click="openColorPicker">
-    <template #icon>
-      <n-color-picker
-        :size="props.size"
-        :value="props.value"
-        class="h-[18px]! w-[18px]!"
-        :class="{ circle: props.circle }"
-        v-model:show="isColorPickerVisible"
-        @update:value="updateColor"
+  <n-color-picker :size="props.size" :value="props.value" @update:value="updateColor">
+    <template #trigger="{ value: currentValue, onClick, ref: setTriggerRef }">
+      <button
+        :ref="setTriggerRef"
+        type="button"
+        class="color-trigger"
+        :class="{ 'color-trigger--circle': props.circle }"
+        :aria-label="`选择颜色（当前 ${currentValue ?? props.value}）`"
+        @click="onClick"
       >
-        <template v-for="(_, name) in $slots" #[name]="slotData">
-          <slot :name="name" v-bind="slotData || {}"></slot>
-        </template>
-      </n-color-picker>
+        <span class="color-swatch" :style="{ backgroundColor: currentValue ?? props.value }" />
+      </button>
     </template>
-  </n-button>
+  </n-color-picker>
 </template>
 
 <style scoped>
-/* naive-ui >= 2.45 将触发器的类名改为 n-color-picker__fill / __value */
-:deep(.n-color-picker) {
-  border: none !important;
+.color-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  cursor: pointer;
 }
 
-:deep(.n-color-picker__value) {
-  font-size: 0 !important;
+.color-trigger--circle {
+  border-radius: 9999px;
 }
 
-:deep(.n-color-picker__fill) {
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
+.color-swatch {
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgb(0 0 0 / 0.12);
+  border-radius: 4px;
 }
 
-:deep(.n-color-picker.circle .n-color-picker__fill),
-:deep(.n-color-picker.circle .n-color-picker__fill > div) {
-  border-radius: 50% !important;
+.color-trigger--circle .color-swatch {
+  border-radius: 9999px;
 }
 </style>

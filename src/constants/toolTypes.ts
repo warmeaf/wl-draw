@@ -13,5 +13,3 @@ export const TOOL_TYPES = {
   TEXT: 'text',
   IMAGE: 'image',
 } as const
-
-export type ToolTypeValue = (typeof TOOL_TYPES)[keyof typeof TOOL_TYPES]

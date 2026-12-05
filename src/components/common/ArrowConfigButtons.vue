@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ELEMENT_DEFAULTS } from '@/config/elementDefaults'
+import { POPOVER } from '@/config/ui'
+import type { ElementPropertyUpdate } from '@/types'
 import type { ArrowType } from '@/types/arrow'
 
 interface Props {
@@ -8,13 +10,8 @@ interface Props {
   endArrow?: ArrowType
 }
 
-interface Emits {
-  (e: 'update:startArrow', value: ArrowType): void
-  (e: 'update:endArrow', value: ArrowType): void
-}
-
 const props = defineProps<Props>()
-const emit = defineEmits<Emits>()
+const emit = defineEmits<{ 'update:property': [update: ElementPropertyUpdate] }>()
 
 const defaultStartArrow: ArrowType = ELEMENT_DEFAULTS.startArrow
 const defaultEndArrow: ArrowType = ELEMENT_DEFAULTS.endArrow
@@ -22,19 +19,19 @@ const defaultEndArrow: ArrowType = ELEMENT_DEFAULTS.endArrow
 const currentStartArrow = computed(() => props.startArrow ?? defaultStartArrow)
 const currentEndArrow = computed(() => props.endArrow ?? defaultEndArrow)
 
-function updateStartArrow(arrowType: ArrowType) {
-  emit('update:startArrow', arrowType)
+function updateStartArrow(value: ArrowType) {
+  emit('update:property', { property: 'startArrow', value })
 }
 
-function updateEndArrow(arrowType: ArrowType) {
-  emit('update:endArrow', arrowType)
+function updateEndArrow(value: ArrowType) {
+  emit('update:property', { property: 'endArrow', value })
 }
 </script>
 
 <template>
-  <n-popover :show-arrow="false" placement="bottom-start" trigger="click">
+  <n-popover v-bind="POPOVER.inline" trigger="click">
     <template #trigger>
-      <n-button quaternary size="small" circle>
+      <n-button quaternary size="small" circle aria-label="起点箭头">
         <template #icon>
           <SvgIcon :type="currentStartArrow" direction="left" size="18" />
         </template>
@@ -47,9 +44,9 @@ function updateEndArrow(arrowType: ArrowType) {
       @update:value="updateStartArrow"
     />
   </n-popover>
-  <n-popover :show-arrow="false" placement="bottom-start" trigger="click">
+  <n-popover v-bind="POPOVER.inline" trigger="click">
     <template #trigger>
-      <n-button quaternary size="small" circle>
+      <n-button quaternary size="small" circle aria-label="终点箭头">
         <template #icon>
           <SvgIcon :type="currentEndArrow" direction="right" size="18" />
         </template>

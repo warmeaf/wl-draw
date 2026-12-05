@@ -1,5 +1,6 @@
 <script setup lang="ts">
-type StrokeType = 'solid' | 'dashed'
+import { POPOVER } from '@/config/ui'
+import type { ElementPropertyUpdate, StrokeType } from '@/types'
 
 interface Props {
   strokeWidth: number
@@ -7,18 +8,12 @@ interface Props {
   strokeType: StrokeType
 }
 
-interface Emits {
-  (e: 'update:strokeWidth', value: number): void
-  (e: 'update:strokeColor', value: string): void
-  (e: 'update:strokeType', value: StrokeType): void
-}
-
 defineProps<Props>()
-defineEmits<Emits>()
+defineEmits<{ 'update:property': [update: ElementPropertyUpdate] }>()
 </script>
 
 <template>
-  <n-popover :show-arrow="false" placement="bottom-start" trigger="click">
+  <n-popover v-bind="POPOVER.inline" trigger="click">
     <template #trigger>
       <slot name="trigger" />
     </template>
@@ -26,9 +21,7 @@ defineEmits<Emits>()
       :stroke-width="strokeWidth"
       :stroke-color="strokeColor"
       :stroke-type="strokeType"
-      @update:stroke-width="$emit('update:strokeWidth', $event)"
-      @update:stroke-color="$emit('update:strokeColor', $event)"
-      @update:stroke-type="$emit('update:strokeType', $event)"
+      @update:property="$emit('update:property', $event)"
     />
   </n-popover>
 </template>

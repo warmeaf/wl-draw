@@ -1,7 +1,3 @@
-/**
- * Utility functions for extracting element properties from canvas objects
- */
-
 import { Line, Text } from 'leafer-ui'
 import type { CanvasElementRecord } from '@/canvas/session'
 import { ELEMENT_DEFAULTS } from '@/config/elementDefaults'

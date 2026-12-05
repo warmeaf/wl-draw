@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-export type StrokeType = 'solid' | 'dashed'
-type Size = 'small' | 'medium' | 'large'
+import type { ElementPropertyUpdate, StrokeType } from '@/types'
 
 interface Props {
   strokeType?: StrokeType
@@ -11,11 +10,6 @@ interface Props {
   maxWidth?: number
   step?: number
 }
-interface Emits {
-  (e: 'update:strokeType', value: StrokeType): void
-  (e: 'update:strokeWidth', value: number): void
-  (e: 'update:strokeColor', value: string): void
-}
 
 const props = withDefaults(defineProps<Props>(), {
   strokeType: 'solid',
@@ -23,21 +17,23 @@ const props = withDefaults(defineProps<Props>(), {
   maxWidth: 100,
   step: 1,
 })
-const emit = defineEmits<Emits>()
-const size = ref<Size>('small')
+const emit = defineEmits<{ 'update:property': [update: ElementPropertyUpdate] }>()
+const size = ref<'small' | 'medium' | 'large'>('small')
 
-function updateStrokeType(type: StrokeType) {
-  emit('update:strokeType', type)
+function updateStrokeType(value: StrokeType) {
+  emit('update:property', { property: 'strokeType', value })
+}
+
+function updateStrokeColor(value: string) {
+  emit('update:property', { property: 'strokeColor', value })
 }
 
 function updateStrokeWidth(value: number | null) {
   if (value === null) return
-  const clampedValue = Math.max(props.minWidth, Math.min(props.maxWidth, value))
-  emit('update:strokeWidth', clampedValue)
-}
-
-function updateStrokeColor(color: string) {
-  emit('update:strokeColor', color)
+  emit('update:property', {
+    property: 'strokeWidth',
+    value: Math.max(props.minWidth, Math.min(props.maxWidth, value)),
+  })
 }
 </script>
 
@@ -48,6 +44,7 @@ function updateStrokeColor(color: string) {
         quaternary
         :tertiary="props.strokeType === 'solid'"
         :size="size"
+        aria-label="实线描边"
         @click="updateStrokeType('solid')"
       >
         <template #icon>
@@ -58,13 +55,8 @@ function updateStrokeColor(color: string) {
             xmlns="http://www.w3.org/2000/svg"
           >
             <line
-              x1="1"
-              y1="1"
-              x2="15"
-              y2="1"
-              stroke="currentColor"
-              stroke-width="1"
-              stroke-linecap="round"
+              x1="1" y1="1" x2="15" y2="1"
+              stroke="currentColor" stroke-width="1" stroke-linecap="round"
             />
           </svg>
         </template>
@@ -73,6 +65,7 @@ function updateStrokeColor(color: string) {
         quaternary
         :tertiary="props.strokeType === 'dashed'"
         :size="size"
+        aria-label="虚线描边"
         @click="updateStrokeType('dashed')"
       >
         <template #icon>
@@ -83,13 +76,8 @@ function updateStrokeColor(color: string) {
             xmlns="http://www.w3.org/2000/svg"
           >
             <line
-              x1="1"
-              y1="1"
-              x2="15"
-              y2="1"
-              stroke="currentColor"
-              stroke-width="1"
-              stroke-linecap="round"
+              x1="1" y1="1" x2="15" y2="1"
+              stroke="currentColor" stroke-width="1" stroke-linecap="round"
               stroke-dasharray="2 2"
             />
           </svg>
@@ -97,7 +85,7 @@ function updateStrokeColor(color: string) {
       </n-button>
     </div>
 
-    <n-divider />
+    <div class="my-1.5 h-px bg-black/10" />
 
     <div class="flex items-center gap-2">
       <n-input-number
@@ -108,6 +96,7 @@ function updateStrokeColor(color: string) {
         :size="size"
         class="w-[90px]"
         placeholder=""
+        aria-label="描边宽度"
         @update:value="updateStrokeWidth"
       />
       <ColorPicker
@@ -119,9 +108,3 @@ function updateStrokeColor(color: string) {
     </div>
   </div>
 </template>
-
-<style scoped>
-:deep(.n-divider:not(.n-divider--vertical)) {
-  margin: 6px 0;
-}
-</style>

@@ -1,5 +1,6 @@
 /**
- * Composable for managing element popover display state and position
+ * 元素属性浮层的状态与更新逻辑：把「哪个属性、怎么改」收在一处，
+ * 调用方只需派发一个 ElementPropertyUpdate，不再层层转发。
  */
 
 import { useDebounceFn } from '@vueuse/core'
@@ -7,8 +8,9 @@ import { ref } from 'vue'
 import { ELEMENT_DEFAULTS } from '@/config/elementDefaults'
 import { TIMING } from '@/constants'
 import { useHistory } from '@/plugins/composables/useHistory'
-import type { ElementType, LeaferElement } from '@/types'
+import type { ElementPropertyUpdate, ElementType, LeaferElement } from '@/types'
 import type { ArrowType } from '@/types/arrow'
+import { calculateDashPattern } from '@/utils/stroke'
 import {
   type ElementPropertyRefs,
   type ElementProps,
@@ -102,6 +104,43 @@ export function useElementPopover() {
     debouncedAddSnapshot,
   })
 
+  /** 唯一的属性更新入口：线型与线宽的虚线换算在此完成，调用方无需关心。 */
+  function applyPropertyUpdate(update: ElementPropertyUpdate): void {
+    switch (update.property) {
+      case 'fillColor':
+        propertyUpdaters.updateElementFillColor(update.value)
+        break
+      case 'strokeColor':
+        propertyUpdaters.updateElementStrokeColor(update.value)
+        break
+      case 'strokeWidth':
+        propertyUpdaters.updateElementStrokeWidth(
+          update.value,
+          selectedElementDashPattern.value ? calculateDashPattern(update.value) : undefined
+        )
+        break
+      case 'strokeType':
+        propertyUpdaters.updateElementDashPattern(
+          update.value === 'dashed'
+            ? calculateDashPattern(selectedElementStrokeWidth.value)
+            : undefined
+        )
+        break
+      case 'startArrow':
+        propertyUpdaters.updateElementStartArrow(update.value)
+        break
+      case 'endArrow':
+        propertyUpdaters.updateElementEndArrow(update.value)
+        break
+      case 'textColor':
+        propertyUpdaters.updateElementTextColor(update.value)
+        break
+      case 'fontSize':
+        propertyUpdaters.updateElementFontSize(update.value)
+        break
+    }
+  }
+
   return {
     showPopover: isPopoverVisible,
     popoverX: popoverPositionX,
@@ -120,14 +159,6 @@ export function useElementPopover() {
 
     showPopoverAt: displayPopoverAt,
     hidePopover: closePopover,
-
-    updateElementFillColor: propertyUpdaters.updateElementFillColor,
-    updateElementStrokeColor: propertyUpdaters.updateElementStrokeColor,
-    updateElementStrokeWidth: propertyUpdaters.updateElementStrokeWidth,
-    updateElementDashPattern: propertyUpdaters.updateElementDashPattern,
-    updateElementStartArrow: propertyUpdaters.updateElementStartArrow,
-    updateElementEndArrow: propertyUpdaters.updateElementEndArrow,
-    updateElementTextColor: propertyUpdaters.updateElementTextColor,
-    updateElementFontSize: propertyUpdaters.updateElementFontSize,
+    applyPropertyUpdate,
   }
 }

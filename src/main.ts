@@ -1,42 +1,16 @@
-/**
- * Application entry point
- */
-
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import { registerBuiltinCommands } from './commands'
-import { installHistoryCache } from './history/persistence'
-import { initializePlugins } from './plugins'
+import { bootstrap } from './composables/useBootstrap'
 import './style.css'
 import App from './App.vue'
-import { errorHandler } from './utils/errorHandler'
 
-async function bootstrap() {
-  const pinia = createPinia()
-  const app = createApp(App)
+const app = createApp(App)
+app.use(createPinia())
 
-  app.use(pinia)
+// 命令在首次渲染之前注册，工具栏不会观察到「尚未注册」的中间状态。
+registerBuiltinCommands()
 
-  await initializePlugins()
-  registerBuiltinCommands()
-
-  try {
-    await installHistoryCache()
-  } catch (error) {
-    errorHandler.handleRuntimeError(
-      'History cache is unavailable; continuing without persistence',
-      error instanceof Error ? error : undefined,
-      { operation: 'installHistoryCache' }
-    )
-  }
-
-  app.mount('#app')
-}
-
-bootstrap().catch((error) => {
-  errorHandler.handleRuntimeError(
-    'Application bootstrap failed',
-    error instanceof Error ? error : undefined,
-    { operation: 'bootstrap' }
-  )
-})
+// 先挂载，让加载、错误与重试状态始终有可见界面；失败不再是白屏。
+app.mount('#app')
+void bootstrap()

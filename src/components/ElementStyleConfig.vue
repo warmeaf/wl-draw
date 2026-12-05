@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ELEMENT_DEFAULTS } from '@/config/elementDefaults'
-import type { ElementType } from '@/types'
+import { POPOVER } from '@/config/ui'
+import type { ElementPropertyUpdate, ElementType, StrokeType } from '@/types'
 import type { ArrowType } from '@/types/arrow'
 
 type StyleElementType = ElementType | null
-type StrokeType = 'solid' | 'dashed'
 
 interface Props {
   elementType: StyleElementType
@@ -19,159 +19,93 @@ interface Props {
   fontSize?: number
 }
 
-interface Emits {
-  (e: 'update:fillColor', value: string): void
-  (e: 'update:strokeColor', value: string): void
-  (e: 'update:strokeWidth', value: number): void
-  (e: 'update:strokeType', value: StrokeType): void
-  (e: 'update:startArrow', value: ArrowType): void
-  (e: 'update:endArrow', value: ArrowType): void
-  (e: 'update:textColor', value: string): void
-  (e: 'update:fontSize', value: number): void
-}
-
 const props = defineProps<Props>()
-const emit = defineEmits<Emits>()
+const emit = defineEmits<{ 'update:property': [update: ElementPropertyUpdate] }>()
 
-const currentStrokeType = computed<StrokeType>(() => {
-  return props.dashPattern ? 'dashed' : 'solid'
-})
+const currentStrokeType = computed<StrokeType>(() => (props.dashPattern ? 'dashed' : 'solid'))
 
-const isFillableElement = computed(() => {
-  return props.elementType === 'rect' || props.elementType === 'circle'
-})
+const isFillableElement = computed(
+  () => props.elementType === 'rect' || props.elementType === 'circle'
+)
+const isStrokeOnlyElement = computed(
+  () => props.elementType === 'line' || props.elementType === 'pen'
+)
+const isArrowElement = computed(() => props.elementType === 'arrow')
+const isTextElement = computed(() => props.elementType === 'text')
+const isStrokeConfigElement = computed(
+  () => isFillableElement.value || isStrokeOnlyElement.value || isArrowElement.value
+)
 
-const isStrokeOnlyElement = computed(() => {
-  return props.elementType === 'line' || props.elementType === 'pen'
-})
-
-const isArrowElement = computed(() => {
-  return props.elementType === 'arrow'
-})
-
-const isTextElement = computed(() => {
-  return props.elementType === 'text'
-})
-
-function updateStrokeType(type: StrokeType) {
-  emit('update:strokeType', type)
+function updateColor(property: 'fillColor' | 'strokeColor' | 'textColor', value: string) {
+  emit('update:property', { property, value })
 }
 
-function updateFillColor(color: string) {
-  emit('update:fillColor', color)
+function clampFontSize(value: number): number {
+  return Math.max(ELEMENT_DEFAULTS.minFontSize, Math.min(ELEMENT_DEFAULTS.maxFontSize, value))
 }
 
-function updateStrokeColor(color: string) {
-  emit('update:strokeColor', color)
-}
-
-function updateStrokeWidth(width: number) {
-  emit('update:strokeWidth', width)
-}
-
-function updateStartArrow(arrowType: ArrowType) {
-  emit('update:startArrow', arrowType)
-}
-
-function updateEndArrow(arrowType: ArrowType) {
-  emit('update:endArrow', arrowType)
-}
-
-function updateTextColor(color: string) {
-  emit('update:textColor', color)
-}
-
-function updateFontSize(size: number) {
-  emit('update:fontSize', size)
-}
-
-function handleFontSizeInput(value: number | null) {
+function updateFontSize(value: number | null) {
   if (value === null) return
-  const minFontSize = 8
-  const maxFontSize = 200
-  const clampedValue = Math.max(minFontSize, Math.min(maxFontSize, value))
-  updateFontSize(clampedValue)
+  emit('update:property', { property: 'fontSize', value: clampFontSize(value) })
 }
 </script>
 
 <template>
-  <template v-if="isFillableElement">
-    <ColorPicker size="small" :value="fillColor" @update:value="updateFillColor" />
-    <StrokeConfigPopover
-      :stroke-width="strokeWidth"
-      :stroke-color="strokeColor"
-      :stroke-type="currentStrokeType"
-      @update:stroke-width="updateStrokeWidth"
-      @update:stroke-color="updateStrokeColor"
-      @update:stroke-type="updateStrokeType"
-    >
-      <template #trigger>
-        <StrokeColorButton :stroke-color="strokeColor" />
-      </template>
-    </StrokeConfigPopover>
-  </template>
-  <template v-else-if="isStrokeOnlyElement">
-    <StrokeConfigPopover
-      :stroke-width="strokeWidth"
-      :stroke-color="strokeColor"
-      :stroke-type="currentStrokeType"
-      @update:stroke-width="updateStrokeWidth"
-      @update:stroke-color="updateStrokeColor"
-      @update:stroke-type="updateStrokeType"
-    >
-      <template #trigger>
-        <StrokeColorButton :stroke-color="strokeColor" />
-      </template>
-    </StrokeConfigPopover>
-  </template>
-  <template v-else-if="isArrowElement">
-    <StrokeConfigPopover
-      :stroke-width="strokeWidth"
-      :stroke-color="strokeColor"
-      :stroke-type="currentStrokeType"
-      @update:stroke-width="updateStrokeWidth"
-      @update:stroke-color="updateStrokeColor"
-      @update:stroke-type="updateStrokeType"
-    >
-      <template #trigger>
-        <StrokeColorButton :stroke-color="strokeColor" />
-      </template>
-    </StrokeConfigPopover>
-    <ArrowConfigButtons
-      :start-arrow="startArrow"
-      :end-arrow="endArrow"
-      @update:start-arrow="updateStartArrow"
-      @update:end-arrow="updateEndArrow"
-    />
-  </template>
-  <template v-else-if="isTextElement">
-    <ColorPicker
-      size="small"
-      :value="textColor ?? ELEMENT_DEFAULTS.fallbackTextColor"
-      @update:value="updateTextColor"
-    />
-    <n-popover :show-arrow="false" placement="bottom-start" trigger="click">
-      <template #trigger>
-        <n-button quaternary size="small" circle>
-          <template #icon>
-            <div class="flex items-center justify-center w-[18px] h-[18px] text-xs font-semibold">
-              {{ fontSize ?? 16 }}
-            </div>
-          </template>
-        </n-button>
-      </template>
-      <div class="flex flex-col bg-white p-2">
-        <n-input-number
-          :value="fontSize ?? 16"
-          :min="8"
-          :max="200"
-          :step="1"
-          size="small"
-          class="w-[90px]"
-          placeholder=""
-          @update:value="handleFontSizeInput"
-        />
-      </div>
-    </n-popover>
-  </template>
+  <div class="flex items-center gap-1">
+    <template v-if="isStrokeConfigElement">
+      <ColorPicker
+        v-if="isFillableElement"
+        size="small"
+        :value="fillColor"
+        @update:value="updateColor('fillColor', $event)"
+      />
+      <StrokeConfigPopover
+        :stroke-width="strokeWidth"
+        :stroke-color="strokeColor"
+        :stroke-type="currentStrokeType"
+        @update:property="$emit('update:property', $event)"
+      >
+        <template #trigger>
+          <StrokeColorButton :stroke-color="strokeColor" />
+        </template>
+      </StrokeConfigPopover>
+      <ArrowConfigButtons
+        v-if="isArrowElement"
+        :start-arrow="startArrow"
+        :end-arrow="endArrow"
+        @update:property="$emit('update:property', $event)"
+      />
+    </template>
+    <template v-else-if="isTextElement">
+      <ColorPicker
+        size="small"
+        :value="textColor ?? ELEMENT_DEFAULTS.fallbackTextColor"
+        @update:value="updateColor('textColor', $event)"
+      />
+      <n-popover v-bind="POPOVER.inline" trigger="click">
+        <template #trigger>
+          <n-button quaternary size="small" circle aria-label="字号设置">
+            <template #icon>
+              <div class="flex items-center justify-center w-[18px] h-[18px] text-xs font-semibold">
+                {{ fontSize ?? ELEMENT_DEFAULTS.fontSize }}
+              </div>
+            </template>
+          </n-button>
+        </template>
+        <div class="flex flex-col bg-white p-2">
+          <n-input-number
+            :value="fontSize ?? ELEMENT_DEFAULTS.fontSize"
+            :min="ELEMENT_DEFAULTS.minFontSize"
+            :max="ELEMENT_DEFAULTS.maxFontSize"
+            :step="1"
+            size="small"
+            class="w-[90px]"
+            placeholder=""
+            aria-label="字号"
+            @update:value="updateFontSize"
+          />
+        </div>
+      </n-popover>
+    </template>
+  </div>
 </template>

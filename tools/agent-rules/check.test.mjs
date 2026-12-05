@@ -210,10 +210,9 @@ test('readme-links: 嵌套图片徽章里的链接也被抓到', () => {
 })
 
 test('applyRatchet: 空对象 waiver 不能成为永久豁免', () => {
-  const violations = applyRatchet(
-    [{ rule: 'r', file: 'f', key: 'k', message: 'm', value: 5 }],
-    { r: { waivers: { k: {} } } }
-  )
+  const violations = applyRatchet([{ rule: 'r', file: 'f', key: 'k', message: 'm', value: 5 }], {
+    r: { waivers: { k: {} } },
+  })
   assert.equal(violations.length, 1, 'recorded 缺失的 waiver 必须让违规继续上报')
 })
 

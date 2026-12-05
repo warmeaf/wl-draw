@@ -30,6 +30,7 @@ test('computePlan: 并发模型涉及的 src 文件触发 tla', () => {
     'src/history/persistence.ts',
     'src/plugins/utils/indexedDB.ts',
     'src/plugins/registry.ts',
+    'src/plugins/pluginLoader.ts',
   ]) {
     assert.ok(computePlan([p]).includes('tla'), `${p} 改动必须重跑 TLA+ 模型`)
   }
@@ -64,11 +65,7 @@ test('computePlan: 多路径命中取并集且去重', () => {
 
 test('parseChangedPaths: 非 ASCII 路径不被吞掉', () => {
   const stdout = 'src/a.ts\ndocs/插件开发指南.md\ntla/反例.cfg\n'
-  assert.deepEqual(parseChangedPaths(stdout), [
-    'src/a.ts',
-    'docs/插件开发指南.md',
-    'tla/反例.cfg',
-  ])
+  assert.deepEqual(parseChangedPaths(stdout), ['src/a.ts', 'docs/插件开发指南.md', 'tla/反例.cfg'])
 })
 
 test('parseChangedPaths: 生成的工件不算改动', () => {

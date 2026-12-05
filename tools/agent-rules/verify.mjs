@@ -6,7 +6,12 @@ export const COMMANDS = {
   rules: { cwd: '.', argv: ['node', 'tools/agent-rules/check.mjs'], note: '零依赖，无外部依赖' },
   rulesTests: {
     cwd: '.',
-    argv: ['node', '--test', 'tools/agent-rules/check.test.mjs', 'tools/agent-rules/verify.test.mjs'],
+    argv: [
+      'node',
+      '--test',
+      'tools/agent-rules/check.test.mjs',
+      'tools/agent-rules/verify.test.mjs',
+    ],
     note: '零依赖，无外部依赖',
   },
   typecheck: { cwd: '.', argv: ['pnpm', 'typecheck'], note: '需先 pnpm install' },
@@ -19,7 +24,11 @@ export const COMMANDS = {
   },
   build: { cwd: '.', argv: ['pnpm', 'build'], note: '需先 pnpm install；写入 dist/' },
   audit: { cwd: '.', argv: ['pnpm', 'audit', '--prod'], note: '需网络访问 registry' },
-  tla: { cwd: '.', argv: ['bash', 'tla/run.sh'], note: '需 JDK 与 tla2tools.jar（TLA2TOOLS_JAR 可覆盖）' },
+  tla: {
+    cwd: '.',
+    argv: ['bash', 'tla/run.sh'],
+    note: '需 JDK 与 tla2tools.jar（TLA2TOOLS_JAR 可覆盖）',
+  },
 }
 
 export const ALWAYS_CHECKS = ['rules', 'rulesTests']
@@ -29,6 +38,9 @@ export const PATH_CHECKS = [
   // 这三处正是 TLA+ 模型刻画的真实代码窗口（见 tla/FINDINGS.md:68），
   // 改动它们必须重跑模型，不能只靠人工记得。
   ['src/history/', ['tla']],
+  // 插件注册表拆分后，并发状态机可能落在任意 src/plugins/ 文件里；整目录触发，
+  // 下面的具体路径保留作意图说明（命中取并集，不会重复执行）。
+  ['src/plugins/', ['tla']],
   ['src/plugins/utils/indexedDB.ts', ['tla']],
   ['src/plugins/registry.ts', ['tla']],
   ['e2e/', ['typecheck', 'lint', 'format', 'test']],
@@ -108,8 +120,7 @@ export function changedPaths(root, opts = {}) {
   // git 默认会对非 ASCII 路径加引号并转义八进制，路径前缀匹配会静默漏掉该目录。
   // 每次调用都显式关掉 quotePath，并写进 verify.test.mjs 的回归测试。
   const invoke =
-    opts.git ??
-    ((fullArgs) => execFileSync('git', fullArgs, { cwd: root, encoding: 'utf8' }))
+    opts.git ?? ((fullArgs) => execFileSync('git', fullArgs, { cwd: root, encoding: 'utf8' }))
   const run = (args) => invoke(['-c', 'core.quotePath=false', ...args])
   const base = opts.base ?? resolveBase(run)
   const diff = run(['diff', base, '--name-only'])

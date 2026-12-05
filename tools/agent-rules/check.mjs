@@ -14,13 +14,7 @@ export const LIMITS = {
   SOURCE_MAX_LINES: 850,
 }
 
-export const REQUIRED_SCRIPTS = [
-  'build',
-  'typecheck',
-  'lint:check',
-  'format:check',
-  'test',
-]
+export const REQUIRED_SCRIPTS = ['build', 'typecheck', 'lint:check', 'format:check', 'test']
 
 export const TOOLCHAIN_FILES = [
   'tools/agent-rules/check.mjs',
@@ -108,7 +102,7 @@ function violation(rule, file, key, message, value) {
 
 // 链接文字里可能嵌套一层方括号（如 `[![License](badge.svg)](LICENSE)` 徽章），
 // 用 `[^\]]*` 会在内层 `]` 处截断，导致外层真实链接被漏检。
-const MARKDOWN_LINK = /\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
+const MARKDOWN_LINK = /\[((?:[^[\]]|\[[^\]]*\])*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
 
 function checkLinks(rule, file, ctx) {
   if (!ctx.exists(file)) return []
@@ -123,7 +117,13 @@ function checkLinks(rule, file, ctx) {
     const resolved = path.posix.normalize(path.posix.join(dir, target))
     if (ctx.exists(resolved)) continue
     out.push(
-      violation(rule, file, `${file} -> ${target}`, `链接 ${target} 指向不存在的文件（解析为 ${resolved}）`, 1)
+      violation(
+        rule,
+        file,
+        `${file} -> ${target}`,
+        `链接 ${target} 指向不存在的文件（解析为 ${resolved}）`,
+        1
+      )
     )
   }
   return out
@@ -143,12 +143,24 @@ export const RULES = [
       const bytes = ctx.bytes(file)
       if (lines > LIMITS.AGENTS_MD_MAX_LINES) {
         out.push(
-          violation('agents-md-size', file, 'AGENTS.md#lines', `行数 ${lines} > 上限 ${LIMITS.AGENTS_MD_MAX_LINES}`, lines)
+          violation(
+            'agents-md-size',
+            file,
+            'AGENTS.md#lines',
+            `行数 ${lines} > 上限 ${LIMITS.AGENTS_MD_MAX_LINES}`,
+            lines
+          )
         )
       }
       if (bytes > LIMITS.AGENTS_MD_MAX_BYTES) {
         out.push(
-          violation('agents-md-size', file, 'AGENTS.md#bytes', `字节 ${bytes} > 上限 ${LIMITS.AGENTS_MD_MAX_BYTES}`, bytes)
+          violation(
+            'agents-md-size',
+            file,
+            'AGENTS.md#bytes',
+            `字节 ${bytes} > 上限 ${LIMITS.AGENTS_MD_MAX_BYTES}`,
+            bytes
+          )
         )
       }
       return out
@@ -161,7 +173,13 @@ export const RULES = [
     run(ctx) {
       const scripts = ctx.scripts()
       return REQUIRED_SCRIPTS.filter((name) => !(name in scripts)).map((name) =>
-        violation('required-scripts', 'package.json', `package.json#${name}`, `package.json 缺少必需脚本 "${name}"`, 1)
+        violation(
+          'required-scripts',
+          'package.json',
+          `package.json#${name}`,
+          `package.json 缺少必需脚本 "${name}"`,
+          1
+        )
       )
     },
   },
@@ -171,7 +189,13 @@ export const RULES = [
       const hits = ctx.tracked().filter((p) => p === 'dist' || p.startsWith('dist/'))
       if (hits.length === 0) return []
       return [
-        violation('dist-not-tracked', 'dist/', 'dist/', `${hits.length} 个构建产物被 git 跟踪（如 ${hits[0]}）`, hits.length),
+        violation(
+          'dist-not-tracked',
+          'dist/',
+          'dist/',
+          `${hits.length} 个构建产物被 git 跟踪（如 ${hits[0]}）`,
+          hits.length
+        ),
       ]
     },
   },
@@ -193,7 +217,9 @@ export const RULES = [
       return ctx
         .listUnder('public/')
         .filter((f) => !ALLOWED_PUBLIC_EXT.has(path.posix.extname(f)))
-        .map((f) => violation('public-assets', f, f, `静态素材格式 ${path.posix.extname(f)} 不在允许列表`, 1))
+        .map((f) =>
+          violation('public-assets', f, f, `静态素材格式 ${path.posix.extname(f)} 不在允许列表`, 1)
+        )
     },
   },
   {
@@ -252,12 +278,24 @@ export function checkBaselineIntegrity(rawViolations, baseline) {
         waiver.reason.trim() !== ''
       if (!shapeOk) {
         out.push(
-          violation('baseline-integrity', base, `${rule}#${key}`, `豁免 ${key} 缺少有效的 recorded/reason`, 1)
+          violation(
+            'baseline-integrity',
+            base,
+            `${rule}#${key}`,
+            `豁免 ${key} 缺少有效的 recorded/reason`,
+            1
+          )
         )
       }
       if (!seen.get(rule)?.has(key)) {
         out.push(
-          violation('baseline-integrity', base, `${rule}#${key}#stale`, `陈旧豁免 ${key} 已无对应违规，应删除`, 1)
+          violation(
+            'baseline-integrity',
+            base,
+            `${rule}#${key}#stale`,
+            `陈旧豁免 ${key} 已无对应违规，应删除`,
+            1
+          )
         )
       }
     }

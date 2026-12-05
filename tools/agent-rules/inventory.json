@@ -1,5 +1,5 @@
 {
-  "_comment": "审计台账，不是指令文件。字节数为审计当时实测值；被用户删除的文件按 HEAD 记录并注明「审计当时的记录」。`.agents/` 未纳入 HEAD，其字节为工作树实测。class: 复述代码 / 可机械化 / 判断性。disposition: 删 / <检查器规则名> / 保留。",
+  "_comment": "审计台账，不是指令文件。bytes_at_audit / bytes_current 为 2026-12-05 审计当时的实测值，不是当前工作树的实时大小；全量修复后 README.md 与 baseline.json 的字节数已变化，见各条 note。被用户删除的文件按 HEAD 记录并注明「审计当时的记录」。`.agents/` 未纳入 HEAD，其字节为工作树实测。class: 复述代码 / 可机械化 / 判断性。disposition: 删 / <检查器规则名> / 保留。",
   "project": "wl-draw",
   "audit_date": "2026-12-05",
   "audit_head": "e964295",
@@ -17,7 +17,7 @@
       "bytes_at_audit": 15613,
       "bytes_current": 15613,
       "type": "按需打开",
-      "note": "项目说明文档，非面向智能体的指令；审计时未打开即不占上下文。",
+      "note": "项目说明文档，非面向智能体的指令；审计时未打开即不占上下文。全量修复后已重写为 7714 字节并去掉全部死链，此处保留审计当时实测值。",
       "disposition": "保留（链接有效性交给 readme-links 检查）"
     },
     {
@@ -81,7 +81,7 @@
       "bytes_at_audit": null,
       "bytes_current": 898,
       "type": "按需打开",
-      "note": "棘轮基线，供检查器读取。全量修复后 3 条 readme-links 豁免已移除（README 死链已修），当前无豁免；checkBaselineIntegrity 会拦下畸形/陈旧豁免。",
+      "note": "棘轮基线，供检查器读取。全量修复后 3 条 readme-links 豁免已移除（README 死链已修），当前为 280 字节、无豁免；checkBaselineIntegrity 会拦下畸形/陈旧豁免。此处保留审计当时实测值。",
       "disposition": "保留"
     },
     {

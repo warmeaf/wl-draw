@@ -9,5 +9,5 @@
     "resolveJsonModule": true,
     "allowImportingTsExtensions": false
   },
-  "include": ["e2e/**/*.ts", "playwright.config.ts", "auto-imports.d.ts", "components.d.ts"]
+  "include": ["e2e/**/*.ts", "playwright.config.ts"]
 }

@@ -1,3 +1,4 @@
+import { useMessage } from 'naive-ui'
 import { useCommandRunner } from '@/commands'
 
 /**

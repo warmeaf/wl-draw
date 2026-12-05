@@ -15,12 +15,8 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": [
-    "src/**/*.ts",
-    "src/**/*.tsx",
-    "src/**/*.vue",
-    "auto-imports.d.ts",
-    "components.d.ts",
-    "icons.d.ts"
-  ]
+  // 不把 unplugin 生成的 auto-imports.d.ts / components.d.ts / icons.d.ts 纳入：
+  // 它们被 .gitignore 排除，新检出（CI）上不存在，依赖它们会让本地 typecheck 通过、
+  // CI typecheck 失败。所有 Vue/Naive UI API 都显式 import。
+  "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.vue"]
 }

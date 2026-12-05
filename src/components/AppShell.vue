@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useMessage } from 'naive-ui'
 import { onBeforeUnmount, ref } from 'vue'
 import { bootstrap, retryPersistence, useBootstrapState } from '@/composables/useBootstrap'
 import { themeColors } from '@/config/theme'

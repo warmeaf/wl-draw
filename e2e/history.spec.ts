@@ -45,6 +45,14 @@ async function loadExportedAt(page: Page): Promise<string[]> {
   })
 }
 
+async function loadRevision(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    const specifier = '/src/plugins/utils/indexedDB.ts'
+    const db = await import(/* @vite-ignore */ specifier)
+    return (await db.loadSnapshotState()).revision
+  })
+}
+
 test('同一毫秒创建的两个快照不会互相覆盖', async ({ page }) => {
   await page.goto('/')
   await clearSnapshots(page)
@@ -132,13 +140,35 @@ test('旧版单条 snapshots 记录仍能读回', async ({ page }) => {
   expect(await loadExportedAt(page)).toEqual(['legacy-a', 'legacy-b', 'legacy-c'])
 })
 
-test('屏蔽 navigator.locks 后仍能正确持久化（不依赖可选 API）', async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true })
-  })
+test('meta.revision 每次提交恰好 +1，单调不减', async ({ page }) => {
   await page.goto('/')
   await clearSnapshots(page)
-  await saveSnapshots(page, ['one'])
-  await saveSnapshots(page, ['one', 'two'])
-  expect(await loadExportedAt(page)).toEqual(['one', 'two'])
+  expect(await loadRevision(page)).toBe(0)
+  await saveSnapshots(page, ['r1'])
+  expect(await loadRevision(page)).toBe(1)
+  await saveSnapshots(page, ['r1', 'r2'])
+  expect(await loadRevision(page)).toBe(2)
+})
+
+test('两标签并发写入都提交、无静默丢弃，落库是完整状态而非撕裂结果', async ({ context }) => {
+  const a = await context.newPage()
+  const b = await context.newPage()
+  for (const p of [a, b]) {
+    // 代码已不读 navigator.locks；屏蔽它确认正确性不依赖该可选 API。
+    await p.addInitScript(() => {
+      Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true })
+    })
+  }
+  await Promise.all([a.goto('/'), b.goto('/')])
+  await clearSnapshots(a)
+  await clearSnapshots(b)
+  const before = await loadRevision(a)
+
+  // 两个标签从同一 revision 出发、并发提交两份不同的完整状态。
+  await Promise.all([saveSnapshots(a, ['A']), saveSnapshots(b, ['B1', 'B2'])])
+
+  expect(await loadRevision(a), '两次写都必须提交，不能被 CAS 静默丢掉').toBe(before + 2)
+  const loaded = await loadExportedAt(a)
+  // 单个 readwrite 事务保证落库是某一次完整状态，绝不会是两者混合。
+  expect([['A'], ['B1', 'B2']]).toContainEqual(loaded)
 })

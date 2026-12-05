@@ -49,7 +49,7 @@ node tools/agent-rules/verify.mjs --all    # 全量（CI 使用）
 node tools/agent-rules/verify.mjs --dry-run  # 只看计划执行哪些检查
 ```
 
-入口按「与上游/base 比较」取改动路径，因此提交之后运行仍会检查已提交的改动。检查项包括：零依赖规则检查器及其自测、`typecheck`、`lint:check`（`--error-on-warnings`，零容忍）、`format:check`、端到端测试、`build`、`audit`、TLA+ 模型检查。改动 `src/history/`、`src/plugins/utils/indexedDB.ts`、`src/plugins/registry.ts` 会额外触发模型检查，因为这三处是 `tla/FINDINGS.md` 刻画的并发窗口。
+入口按「与上游/base 比较」取改动路径，因此提交之后运行仍会检查已提交的改动。检查项包括：零依赖规则检查器及其自测、`typecheck`、`lint:check`（`--error-on-warnings`，零容忍）、`format:check`、端到端测试、`build`、TLA+ 模型检查、`audit`。改动 `src/history/` 或 `src/plugins/`（整目录）会额外触发模型检查，因为这些是 `tla/FINDINGS.md` 刻画的并发窗口。`audit` 需要访问 registry；离线可用 `--skip-audit`，环境失败会明确标注且不跳过排在它之前的 `tla`。
 
 规则以数据表形式定义在 `tools/agent-rules/check.mjs`；既有违规的棘轮基线在 `tools/agent-rules/baseline.json`（当前无豁免）；`tools/agent-rules/inventory.json` 是审计台账。校验完成后会打印一句护栏，提醒自行判断改动是否遵循 `AGENTS.md` 的原则。
 
@@ -159,8 +159,8 @@ UI 层（Vue 组件）
 
 ### 历史与并发
 
-- 快照以单调递增版本号追加写入 IndexedDB，旧写入后完成也会因版本较低被拒绝
-- 单一写入状态机 + 跨标签协调，避免 `readAllKeys → transaction` 之间的 TOCTOU 窗口
+- 快照以位置索引为键写入 IndexedDB；`meta.revision` 在同一个事务内由 `storedRevision + 1` 派生，每次提交恰好推进一次
+- 「读现有 key → 计算写计划 → 写」全部落在**同一个 readwrite 事务**里，IndexedDB 串行化跨连接的重叠事务，TOCTOU 窗口结构性消失；多标签并发时最后提交者整体胜出，不会静默丢弃某次写
 - `tla/` 里的两个模型（历史快照乱序覆盖、懒加载重复注册）用「关掉保护出反例 / 加上保护穷举无错」证明保护有效；`tla/REPRO.md` 给出浏览器复现步骤
 
 ## 开发规范
@@ -171,4 +171,4 @@ UI 层（Vue 组件）
 
 ## 许可证
 
-本项目采用 MIT 许可证。
+本仓库未附带 `LICENSE` 文件；如需复用代码，请先与维护者确认授权。

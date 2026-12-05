@@ -57,6 +57,16 @@ test('computePlan: --all 跑全部且顺序稳定', () => {
   assert.deepEqual(computePlan(['src/a.ts'], { all: true }), expected)
 })
 
+test('computePlan: --skip-audit 移除网络项', () => {
+  assert.ok(!computePlan([], { all: true, skipAudit: true }).includes('audit'))
+  assert.ok(computePlan([], { all: true, skipAudit: true }).includes('tla'))
+})
+
+test('COMMANDS: tla 排在 audit 之前（网络失败不会跳过模型检查）', () => {
+  const keys = Object.keys(COMMANDS)
+  assert.ok(keys.indexOf('tla') < keys.indexOf('audit'))
+})
+
 test('computePlan: 多路径命中取并集且去重', () => {
   const plan = computePlan(['src/a.ts', 'src/b.ts', 'tla/x.tla'])
   assert.equal(new Set(plan).size, plan.length)

@@ -4,9 +4,9 @@
  */
 
 import { reactive, readonly } from 'vue'
-import { installHistoryCache } from '@/history/persistence'
+import { registerBuiltinCommands } from '@/commands'
+import { installHistoryCache, retryPersistence } from '@/history/persistence'
 import { initializePlugins } from '@/plugins'
-import { useHistoryStore } from '@/stores/history'
 
 export type BootstrapStatus = 'loading' | 'ready' | 'error'
 
@@ -16,7 +16,6 @@ interface BootstrapState {
 }
 
 const STARTUP_ERROR = '应用启动失败，请检查后重试。'
-const PERSISTENCE_RETRY_ERROR = '历史记录仍不可用，请稍后重试。'
 
 const state = reactive<BootstrapState>({ status: 'loading', error: null })
 
@@ -29,6 +28,7 @@ export async function bootstrap(): Promise<void> {
   state.error = null
   try {
     await initializePlugins()
+    registerBuiltinCommands()
     await installHistoryCache()
     state.status = 'ready'
   } catch (error) {
@@ -38,12 +38,5 @@ export async function bootstrap(): Promise<void> {
   }
 }
 
-/** 重新尝试安装持久化；成功时由 installHistoryCache 清除 persistenceError。 */
-export async function retryPersistence(): Promise<boolean> {
-  try {
-    return await installHistoryCache()
-  } catch {
-    useHistoryStore().setPersistenceError(PERSISTENCE_RETRY_ERROR)
-    return false
-  }
-}
+/** 重新落库当前内存中的历史（含保存失败的那步编辑）；成功与否由返回值决定。 */
+export { retryPersistence }

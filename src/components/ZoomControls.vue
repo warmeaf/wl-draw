@@ -16,15 +16,15 @@ const zoomOutCommand = useRegisteredCommand('zoomOut')
 const zoomInCommand = useRegisteredCommand('zoomIn')
 
 async function zoomOut() {
-  await runWithFeedback('zoomOut', '已缩小', '缩小命令不可用')
+  await runWithFeedback('zoomOut', '已缩小', '操作失败，请重试')
 }
 
 async function zoomIn() {
-  await runWithFeedback('zoomIn', '已放大', '放大命令不可用')
+  await runWithFeedback('zoomIn', '已放大', '操作失败，请重试')
 }
 
 async function resetZoom() {
-  await runWithFeedback('zoomReset', '已重置缩放', '缩放命令不可用')
+  await runWithFeedback('zoomReset', '已重置缩放', '操作失败，请重试')
 }
 </script>
 

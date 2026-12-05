@@ -20,10 +20,11 @@ let pendingRevision = 0
  * The subscription only reacts to `revision` changes, so writing
  * `persistenceError` back into the store cannot trigger another full save.
  * Concurrent save requests are coalesced into one pending write; a failed
- * write is never retried automatically — recovery is an explicit user action.
+ * write is never retried automatically — recovery is an explicit user action
+ * via `retryPersistence()`.
  */
 export function installHistoryCache(): Promise<boolean> {
-  // 并发安装共享同一个 promise；settled 后清空，使「重试」能真正重跑。
+  // 并发安装共享同一个 promise；settled 后清空，使启动失败后的「重试」能真正重跑。
   if (!installPromise) {
     installPromise = doInstall().finally(() => {
       installPromise = null
@@ -96,7 +97,7 @@ async function runSave(snapshots: HistorySnapshot[], revision: number): Promise<
   saveInFlight = true
   let saved = false
   try {
-    await saveSnapshots(snapshots, revision)
+    await saveSnapshots(snapshots)
     lastSavedRevision = revision
     saved = true
     useHistoryStore().setPersistenceError(null)
@@ -112,12 +113,35 @@ async function runSave(snapshots: HistorySnapshot[], revision: number): Promise<
     // 只在成功后消费合并的写；失败不自动重试，由用户点「重试」恢复。
     if (savePending && saved) {
       savePending = false
-      const nextSnapshots = pendingSnapshots
-      const nextRevision = pendingRevision
-      void runSave(nextSnapshots, nextRevision)
+      void runSave(pendingSnapshots, pendingRevision)
     } else {
       savePending = false
     }
+  }
+}
+
+/**
+ * Explicit user retry. It re-writes the CURRENT in-memory history (which holds
+ * the edit whose save failed) rather than re-running installHistoryCache():
+ * installing again would early-return while a subscription exists, and
+ * reloading from the DB would clobber the newer in-memory state with the older
+ * persisted one. Only a successful write clears the visible error.
+ */
+export async function retryPersistence(): Promise<boolean> {
+  const historyStore = useHistoryStore()
+  try {
+    await saveSnapshots(historyStore.snapshots)
+    lastSavedRevision = historyStore.revision
+    historyStore.setPersistenceError(null)
+    return true
+  } catch (error) {
+    historyStore.setPersistenceError(PERSISTENCE_ERROR)
+    errorHandler.handleRuntimeError(
+      'Failed to cache snapshots to IndexedDB on retry',
+      error instanceof Error ? error : undefined,
+      { operation: 'retryPersistence' }
+    )
+    return false
   }
 }
 

@@ -33,7 +33,7 @@
       "bytes_at_audit": 29711,
       "bytes_current": 0,
       "type": "按需打开",
-      "note": "插件开发文档；审计时已被用户删除（git status: D）。README 指向它的链接由 readme-links 规则登记豁免。审计当时的记录，不恢复。",
+      "note": "插件开发文档；审计时已被用户删除（git status: D）。审计时 README 的死链由 readme-links 豁免登记；全量修复后 README 已去掉该链接、baseline.json 已清空 waivers，豁免不再存在。审计当时的记录，不恢复。",
       "disposition": "保留删除状态（用户所有）"
     },
     {

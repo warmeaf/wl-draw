@@ -86,7 +86,7 @@ async function handleSelect(key: string) {
     openGitHub()
     return
   }
-  await runWithFeedback(key, '操作已完成', '命令不可用，请重试')
+  await runWithFeedback(key, '操作已完成', '操作失败，请重试')
 }
 </script>
 

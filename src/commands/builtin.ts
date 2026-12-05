@@ -4,18 +4,20 @@ import { useZoomTool } from '@/plugins/composables/useZoomTool'
 import type { CommandContext, CommandDefinition } from './registry'
 import { commandRegistry, toCommandId } from './registry'
 
-function exportCanvas(context: CommandContext, format: 'png' | 'jpg' | 'json'): void {
+async function exportCanvas(
+  context: CommandContext,
+  format: 'png' | 'jpg' | 'json'
+): Promise<void> {
   const tree = context.session.tree
-  if (!tree) {
-    return
-  }
+  if (!tree) throw new Error('画布尚未就绪，无法导出')
 
   const exportTool = useExportTool(tree, context.store)
   if (format === 'json') {
-    exportTool.exportCanvasAsJSON()
+    await exportTool.exportCanvasAsJSON()
     return
   }
-  void exportTool.exportCanvas(format)
+  // 必须 await：丢弃 promise 会让导出失败变成未处理拒绝，且反馈层会误报成功。
+  await exportTool.exportCanvas(format)
 }
 
 const definitions: Array<Omit<CommandDefinition, 'id'> & { id: string }> = [

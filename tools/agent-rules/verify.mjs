@@ -23,12 +23,30 @@ export const COMMANDS = {
     note: '需先 pnpm install；真实浏览器 e2e（本机 Chrome，CI 用 Chromium）',
   },
   build: { cwd: '.', argv: ['pnpm', 'build'], note: '需先 pnpm install；写入 dist/' },
-  audit: { cwd: '.', argv: ['pnpm', 'audit', '--prod'], note: '需网络访问 registry' },
+  // tla 必须排在 audit 之前：离线时 registry 检查失败不能把模型检查一起跳过。
   tla: {
     cwd: '.',
     argv: ['bash', 'tla/run.sh'],
     note: '需 JDK 与 tla2tools.jar（TLA2TOOLS_JAR 可覆盖）',
   },
+  audit: { cwd: '.', argv: ['pnpm', 'audit', '--prod'], note: '需网络访问 registry' },
+}
+
+// 需要访问外部 registry 的检查：失败时要明确区分「环境失败」与「代码失败」。
+export const ENVIRONMENT_DEPENDENT_CHECKS = new Set(['audit'])
+
+// audit 失败时探测 registry 是否可达：可达却失败 = 真实依赖风险（必须停下），
+// 不可达 = 环境失败（警告但放行，避免离线开发者/CI 抖动被误判成代码失败）。
+export function registryReachable() {
+  const probe =
+    "fetch('https://registry.npmjs.org/-/ping',{signal:AbortSignal.timeout(5000)})" +
+    '.then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))'
+  try {
+    execFileSync('node', ['-e', probe], { stdio: 'ignore', timeout: 10_000 })
+    return true
+  } catch {
+    return false
+  }
 }
 
 export const ALWAYS_CHECKS = ['rules', 'rulesTests']
@@ -75,6 +93,7 @@ export function computePlan(paths, opts = {}) {
       }
     }
   }
+  if (opts.skipAudit) selected.delete('audit')
   // 固定顺序输出，便于 --dry-run 与 CI 对比
   return Object.keys(COMMANDS).filter((name) => selected.has(name))
 }
@@ -132,9 +151,10 @@ function main() {
   const args = process.argv.slice(2)
   const dryRun = args.includes('--dry-run')
   const all = args.includes('--all')
+  const skipAudit = args.includes('--skip-audit')
   const root = process.cwd()
   const paths = changedPaths(root)
-  const plan = computePlan(paths, { all })
+  const plan = computePlan(paths, { all, skipAudit })
 
   if (dryRun) {
     console.log(`改动路径（${paths.length}）：`)
@@ -143,6 +163,7 @@ function main() {
     return
   }
 
+  const environmentFailures = []
   for (const name of plan) {
     const cmd = COMMANDS[name]
     console.log(`\n▶ ${name}: ${cmd.argv.join(' ')}  [${cmd.note}]`)
@@ -152,10 +173,30 @@ function main() {
         stdio: 'inherit',
       })
     } catch (error) {
-      console.error(`\n✗ ${name} 失败（退出码 ${error.status ?? 1}），停止。`)
-      process.exitCode = error.status || 1
+      const status = error.status ?? 1
+      if (ENVIRONMENT_DEPENDENT_CHECKS.has(name) && !registryReachable()) {
+        // 环境失败：明确标注，不中止、不记失败退出码；离线可用 --skip-audit 直接跳过。
+        console.warn(
+          `\n⚠ ${name} 失败（退出码 ${status}）：registry 不可达，判定为环境失败。` +
+            `其余检查已跑完（tla 在 audit 之前，不会被跳过）。离线可用 --skip-audit；联网后请重跑 ${name}。`
+        )
+        environmentFailures.push(name)
+        continue
+      }
+      if (ENVIRONMENT_DEPENDENT_CHECKS.has(name)) {
+        console.error(
+          `\n✗ ${name} 失败（退出码 ${status}）且 registry 可达：这是真实的依赖风险（漏洞），停止。`
+        )
+        process.exitCode = status
+        return
+      }
+      console.error(`\n✗ ${name} 失败（退出码 ${status}），停止。`)
+      process.exitCode = status
       return
     }
+  }
+  if (environmentFailures.length > 0) {
+    console.warn(`\n⚠ 环境相关检查未完成：${environmentFailures.join(', ')}（详见上方说明）。`)
   }
   console.log(`\n${GUARDRAIL_LINE}`)
 }

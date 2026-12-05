@@ -12,11 +12,11 @@ const undoCommand = useRegisteredCommand('undo')
 const redoCommand = useRegisteredCommand('redo')
 
 async function performUndo() {
-  await runWithFeedback('undo', '已撤销', '撤销命令不可用')
+  await runWithFeedback('undo', '已撤销', '操作失败，请重试')
 }
 
 async function performRedo() {
-  await runWithFeedback('redo', '已重做', '重做命令不可用')
+  await runWithFeedback('redo', '已重做', '操作失败，请重试')
 }
 </script>
 

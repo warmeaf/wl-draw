@@ -12,7 +12,9 @@ import type { PluginStore } from './pluginStore'
 import type { LazyPluginLoader, ToolPlugin } from './types'
 import { resolveLoadOrder } from './utils'
 
-const LOAD_TIMEOUT_MS = 3000
+// 懒加载 chunk 在弱网下可能超过 3s；超时只结束「本次在途加载」，绝不把 id
+// 永久标记为已取消（那会让工具在本会话内再也用不了，必须刷新整页）。
+const LOAD_TIMEOUT_MS = 10_000
 
 export interface LoaderCollaborators {
   validate(plugin: ToolPlugin): { valid: boolean; errors: string[] }
@@ -116,8 +118,9 @@ export class PluginLoader {
   private withTimeout(task: Promise<ToolPlugin>, id: string): Promise<ToolPlugin> {
     return new Promise<ToolPlugin>((resolve, reject) => {
       const timer = setTimeout(() => {
-        this.cancelled.add(id)
-        reject(new Error(`Plugin "${id}" load timed out (possible circular dependency)`))
+        // 只拒绝本次加载。loadingPromises 会在 load() 的 finally 里删除，
+        // 下一次 getByType 会重新发起，超时不会「投毒」插件 id。
+        reject(new Error(`Plugin "${id}" load timed out`))
       }, LOAD_TIMEOUT_MS)
       task.then(
         (value) => {

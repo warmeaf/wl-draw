@@ -126,7 +126,7 @@ function isMetaRecord(value: unknown): value is MetaRecord {
 // 同一标签内串行化，避免把同一份状态重复排进队列；正确性不依赖它。
 let writeQueue: Promise<void> = Promise.resolve()
 
-async function saveSnapshotsNow(snapshots: HistorySnapshot[], revision?: number): Promise<void> {
+async function saveSnapshotsNow(snapshots: HistorySnapshot[]): Promise<void> {
   const db = await openDatabase()
   try {
     const transaction = db.transaction([STORE_NAME], 'readwrite')
@@ -139,10 +139,10 @@ async function saveSnapshotsNow(snapshots: HistorySnapshot[], revision?: number)
       const records = request.result as unknown[]
       const existingKeys = new Set(records.filter(isRecord).map((record) => String(record.key)))
       const storedRevision = records.find(isMetaRecord)?.revision ?? 0
-      const nextRevision = revision ?? storedRevision + 1
-
-      // 单调递增版本号：旧写后完成也因版本较低被拒绝，而不是靠完成顺序碰运气。
-      if (revision !== undefined && revision <= storedRevision) return
+      // revision 由事务内读到的 storedRevision 派生，每个提交的写恰好推进一次；
+      // 绝不拿各标签自己的计数器来比较，否则两个标签从同一 R 出发会各自算出
+      // R+1，后写的一个被静默丢弃且调用方以为保存成功。
+      const nextRevision = storedRevision + 1
 
       const desiredKeys = new Set(snapshots.map((_, index) => snapshotKey(index)))
       for (const key of existingKeys) {
@@ -183,13 +183,18 @@ async function saveSnapshotsNow(snapshots: HistorySnapshot[], revision?: number)
 
 /**
  * Aligns the persisted snapshots with the given full history array.
- * `revision` is the history store's monotone counter; a write whose revision
- * is not newer than what is already persisted is dropped.
+ *
+ * The revision is derived INSIDE the readwrite transaction from the stored
+ * meta record (`storedRevision + 1`), never from a per-tab counter: two tabs
+ * starting from the same revision would otherwise both produce R+1 and the
+ * second write would be silently dropped. Every committed write advances the
+ * persisted revision exactly once, and the whole alignment is one atomic
+ * transaction, so no write is ever half-applied.
  */
-export function saveSnapshots(snapshots: HistorySnapshot[], revision?: number): Promise<void> {
+export function saveSnapshots(snapshots: HistorySnapshot[]): Promise<void> {
   const next = writeQueue.then(
-    () => saveSnapshotsNow(snapshots, revision),
-    () => saveSnapshotsNow(snapshots, revision)
+    () => saveSnapshotsNow(snapshots),
+    () => saveSnapshotsNow(snapshots)
   )
   writeQueue = next.catch(() => {})
   return next

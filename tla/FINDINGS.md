@@ -32,7 +32,7 @@
 
 级别：**高**。刷新页面后会退到更早的画布，用户刚画的对象丢失。
 
-修复方向（让整类竞态在设计上不可能发生）：把「读现有 key → 计算写计划 → 写」收进同一个事务并改用单调版本号，使旧写后完成也因版本较低被拒绝，而不是靠完成顺序碰运气。**已落地，见文末「修复状态」。**
+修复方向（让整类竞态在设计上不可能发生）：把「读现有 key → 计算写计划 → 写」收进同一个事务，并让 `meta.revision` 在事务内由 `storedRevision + 1` 派生，使每次提交都完整推进版本，而不是靠完成顺序碰运气。**已落地，见文末「修复状态」。**
 
 ## 发现 2 — 懒加载插件重复注册（`NoDuplicateRegistration`）
 
@@ -71,7 +71,7 @@
 
 按《软件设计哲学》「定义错误不存在」落地，不再依赖可选的浏览器 API：
 
-- **发现 1**：`src/plugins/utils/indexedDB.ts` 把「读现有 key → 计算写计划 → 写」收进**同一个 readwrite 事务**（IndexedDB 会串行化跨连接的重叠事务），TOCTOU 窗口结构性消失；快照身份改成**数组位置索引**，`exportedAt` 毫秒时间戳不再当 key，同毫秒两次快照不再互相覆盖；新增单调 `revision`，旧写后完成会被拒绝。代码里已无 `navigator.locks`。`src/history/persistence.ts` 的 `$subscribe` 只按 `revision` 变化触发、合并并发写、失败不自动重试（由可见的「重试」控件恢复）。
+- **发现 1**：`src/plugins/utils/indexedDB.ts` 把「读现有 key → 计算写计划 → 写」收进**同一个 readwrite 事务**（IndexedDB 会串行化跨连接的重叠事务），TOCTOU 窗口结构性消失；快照身份改成**数组位置索引**，`exportedAt` 毫秒时间戳不再当 key，同毫秒两次快照不再互相覆盖；`meta.revision` 由事务内 `storedRevision + 1` 派生，每次提交恰好推进一次，多标签并发不会静默丢弃某次写。旧格式（无 index 的 `snapshot:<exportedAt>` 记录、单条 `snapshots` 记录）可读回。代码里已无 `navigator.locks`。`src/history/persistence.ts` 的 `$subscribe` 只按 `revision` 变化触发、合并并发写、失败不自动重试；「重试」补写当前内存状态而非重新加载（避免旧库内容覆盖较新的编辑）。
 - **发现 2**：`src/plugins/pluginLoader.ts` 的 `load()` 先跑 `resolveLoadOrder`（`src/plugins/utils.ts` 的 visiting-set DFS）检测依赖环并显式拒绝，配合 `loadingPromises` 单一在途权威与 3s 超时/取消，杜绝重复注册与 promise 互等挂死；`src/plugins/registry.ts` 已拆成小 facade。
 - **模型与门禁**：`tools/agent-rules/verify.mjs` 的 `PATH_CHECKS` 已把 `src/history/`、`src/plugins/`（整目录，含 `indexedDB.ts`/`registry.ts` 等具体项）映射到 `tla`，改动这些文件会自动重跑 `bash tla/run.sh`；`verify.test.mjs` 有对应回归断言。
-- **浏览器实测**：`e2e/history.spec.ts`（同毫秒双快照、顺序读回、屏蔽 `navigator.locks` 后仍正确）与 `e2e/plugins.spec.ts`（循环依赖被拒、并发加载只注册一条）在真实 Chrome + 真实 IndexedDB 上验证修复后的行为，见 `REPRO.md`。
+- **浏览器实测**：`e2e/history.spec.ts`（同毫秒双快照、顺序读回、旧格式升级、单调 revision、两标签并发、屏蔽 `navigator.locks`）与 `e2e/plugins.spec.ts`（循环依赖被拒、并发加载只注册一条、快捷键冲突、拦截器否决）在真实 Chrome + 真实 IndexedDB 上验证修复后的行为，见 `REPRO.md` 与 `evidence/browser-repro.md`。

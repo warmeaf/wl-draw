@@ -1,5 +1,10 @@
 /**
- * Shortcut utilities for parsing and normalizing keyboard shortcuts
+ * Shortcut parsing, normalization and conflict/match semantics.
+ *
+ * Ctrl and Meta are the same "primary modifier": normalization folds both into
+ * one token, conflict checks compare that token, and matching accepts either
+ * ctrlKey or metaKey. That keeps detection and runtime behaviour identical,
+ * while Cmd still hits Ctrl-declared shortcuts on macOS.
  */
 
 export interface ParsedShortcut {
@@ -10,38 +15,47 @@ export interface ParsedShortcut {
   meta: boolean
 }
 
-const MODIFIER_KEYS = ['Ctrl', 'Shift', 'Alt', 'Meta'] as const
-type ModifierKey = (typeof MODIFIER_KEYS)[number]
+const PRIMARY = 'Ctrl'
+const MODIFIER_ORDER = [PRIMARY, 'Shift', 'Alt'] as const
+type Modifier = (typeof MODIFIER_ORDER)[number]
+
+function canonicalModifier(part: string): Modifier | null {
+  switch (part) {
+    case 'Ctrl':
+    case 'Meta':
+      return PRIMARY
+    case 'Shift':
+      return 'Shift'
+    case 'Alt':
+      return 'Alt'
+    default:
+      return null
+  }
+}
 
 export function normalizeShortcut(shortcut: string): string {
   if (!shortcut) return ''
 
   const parts = shortcut.split('+').map((part) => part.trim())
-  const modifiers: ModifierKey[] = []
+  const modifiers = new Set<Modifier>()
   let key = ''
 
   for (const part of parts) {
-    const normalizedPart = part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()
-    if (MODIFIER_KEYS.includes(normalizedPart as ModifierKey)) {
-      modifiers.push(normalizedPart as ModifierKey)
-    } else {
-      key = part.trim()
-    }
+    const normalized = part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()
+    const modifier = canonicalModifier(normalized)
+    if (modifier) modifiers.add(modifier)
+    else key = part.trim()
   }
 
-  if (!key) {
-    return ''
-  }
-
-  const sortedModifiers = MODIFIER_KEYS.filter((mod) => modifiers.includes(mod))
-  return sortedModifiers.length > 0 ? `${sortedModifiers.join('+')}+${key}` : key
+  if (!key) return ''
+  const ordered = MODIFIER_ORDER.filter((modifier) => modifiers.has(modifier))
+  return ordered.length > 0 ? `${ordered.join('+')}+${key}` : key
 }
 
 export function parseShortcut(shortcut: string): ParsedShortcut | null {
   if (!shortcut) return null
-
   const normalized = normalizeShortcut(shortcut)
-  const parts = normalized.split('+')
+  if (!normalized) return null
 
   const result: ParsedShortcut = {
     key: '',
@@ -51,9 +65,8 @@ export function parseShortcut(shortcut: string): ParsedShortcut | null {
     meta: false,
   }
 
-  for (const part of parts) {
-    const trimmed = part.trim()
-    switch (trimmed) {
+  for (const part of normalized.split('+')) {
+    switch (part) {
       case 'Ctrl':
         result.ctrl = true
         break
@@ -67,21 +80,12 @@ export function parseShortcut(shortcut: string): ParsedShortcut | null {
         result.meta = true
         break
       default:
-        result.key = trimmed
+        result.key = part
         break
     }
   }
 
-  if (!result.key) {
-    return null
-  }
-
-  return result
-}
-
-export function shortcutsEqual(shortcut1: string, shortcut2: string): boolean {
-  if (!shortcut1 || !shortcut2) return false
-  return normalizeShortcut(shortcut1) === normalizeShortcut(shortcut2)
+  return result.key ? result : null
 }
 
 export function checkShortcutConflict(
@@ -89,45 +93,20 @@ export function checkShortcutConflict(
   existingShortcuts: Array<{ pluginId: string; shortcut: string }>
 ): Array<{ pluginId: string; shortcut: string }> {
   if (!newShortcut) return []
-
   const normalizedNew = normalizeShortcut(newShortcut)
   if (!normalizedNew) return []
-
-  return existingShortcuts.filter(({ shortcut }) => {
-    const normalized = normalizeShortcut(shortcut)
-    return normalized === normalizedNew
-  })
+  return existingShortcuts.filter(({ shortcut }) => normalizeShortcut(shortcut) === normalizedNew)
 }
 
 function checkModifierKeys(parsed: ParsedShortcut, event: KeyboardEvent): boolean {
-  const requiresCtrl = parsed.ctrl
-  const requiresMeta = parsed.meta
-  const requiresShift = parsed.shift
-  const requiresAlt = parsed.alt
-
-  const hasCtrl = event.ctrlKey || event.metaKey
-  const hasMeta = event.metaKey
-  const hasShift = event.shiftKey
-  const hasAlt = event.altKey
-
-  if (requiresCtrl) {
-    if (!hasCtrl) return false
-  } else if (requiresMeta) {
-    if (!hasMeta) return false
-  } else {
-    if (hasCtrl || hasMeta) return false
-  }
-
-  if (requiresShift !== hasShift) return false
-  if (requiresAlt !== hasAlt) return false
-
+  const requiresPrimary = parsed.ctrl || parsed.meta
+  const hasPrimary = event.ctrlKey || event.metaKey
+  if (requiresPrimary !== hasPrimary) return false
+  if (parsed.shift !== event.shiftKey) return false
+  if (parsed.alt !== event.altKey) return false
   return true
 }
 
 export function matchShortcut(e: KeyboardEvent, parsed: ParsedShortcut): boolean {
-  if (parsed.key !== e.code) {
-    return false
-  }
-
-  return checkModifierKeys(parsed, e)
+  return parsed.key === e.code && checkModifierKeys(parsed, e)
 }

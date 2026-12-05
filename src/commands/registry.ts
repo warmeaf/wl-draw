@@ -8,8 +8,20 @@ export interface CommandContext {
   elementPopover?: ReturnType<typeof useElementPopover>
 }
 
+export type CommandId = string & { readonly __commandId: 'CommandId' }
+
+const COMMAND_ID_PATTERN = /^[A-Za-z][A-Za-z0-9]*$/
+
+/** Validate and brand a command id at construction, so an invalid id cannot be registered. */
+export function toCommandId(id: string): CommandId {
+  if (!COMMAND_ID_PATTERN.test(id)) {
+    throw new Error(`Invalid command id: "${id}"`)
+  }
+  return id as CommandId
+}
+
 export interface CommandDefinition {
-  id: string
+  id: CommandId
   label: string
   iconComponent?: string
   shortcuts?: string[]
@@ -20,8 +32,9 @@ export class CommandRegistry {
   private commands = new Map<string, CommandDefinition>()
 
   register(command: CommandDefinition): void {
-    if (!command.id.trim()) {
-      throw new Error('Command id is required')
+    // The id is branded by toCommandId; keep a runtime guard for cast callers.
+    if (!command.id || !COMMAND_ID_PATTERN.test(command.id)) {
+      throw new Error('Command id is required and must be a valid identifier')
     }
     if (!command.label.trim()) {
       throw new Error(`Command label is required for "${command.id}"`)
@@ -32,7 +45,6 @@ export class CommandRegistry {
     if (this.commands.has(command.id)) {
       throw new Error(`Command already registered: ${command.id}`)
     }
-
     this.commands.set(command.id, command)
   }
 
@@ -50,16 +62,9 @@ export class CommandRegistry {
 
   async run(id: string, context: CommandContext): Promise<boolean> {
     const command = this.commands.get(id)
-    if (!command) {
-      return false
-    }
-
+    if (!command) return false
     await command.run(context)
     return true
-  }
-
-  clear(): void {
-    this.commands.clear()
   }
 }
 

@@ -1,5 +1,8 @@
 /**
  * Export tool composable for exporting canvas content as image or JSON
+ *
+ * 注：这是命令层辅助函数（被 src/commands/builtin.ts 引用），并非插件工具组合式函数；
+ * 保留在 plugins/composables/ 是为了不破坏既有导入路径。
  */
 
 import { canvasSession } from '@/canvas/session'

@@ -1,10 +1,9 @@
 import { inject } from 'vue'
-import { canvasSession } from '@/canvas/session'
 import {
   type ElementPopoverApi,
   elementPopoverKey,
 } from '@/composables/state/elementPopoverContext'
-import { useCanvasStore } from '@/stores/canvas'
+import { createCommandContext } from './context'
 import { commandRegistry } from './registry'
 
 /**
@@ -12,13 +11,8 @@ import { commandRegistry } from './registry'
  * UI components do not import feature composables directly.
  */
 export function useCommandRunner(): (commandId: string) => Promise<boolean> {
-  const store = useCanvasStore()
   const elementPopover = inject<ElementPopoverApi | undefined>(elementPopoverKey, undefined)
+  const context = createCommandContext(elementPopover)
 
-  return (commandId: string) =>
-    commandRegistry.run(commandId, {
-      store,
-      session: canvasSession,
-      elementPopover,
-    })
+  return (commandId: string) => commandRegistry.run(commandId, context)
 }

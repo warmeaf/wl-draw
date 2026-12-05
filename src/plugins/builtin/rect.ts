@@ -4,27 +4,10 @@
 
 import { useRectTool } from '../composables/useRectTool'
 import type { ToolPlugin } from '../types'
+import { builtinDefinition, pluginFieldsFrom } from './definitions'
 
 export const rectPlugin: ToolPlugin = {
-  id: 'rect',
-  name: 'Rectangle Tool',
-  type: 'rect',
-  metadata: {
-    version: '1.0.0',
-    description: 'Rectangle drawing tool',
-  },
-  category: 'drawing',
-  capabilities: {
-    requiresDrawMode: true,
-    handlesDragStart: true,
-    handlesDrag: true,
-    handlesDragEnd: true,
-  },
-  ui: {
-    label: '矩形工具',
-    iconComponent: 'i-lucide-square',
-  },
-  shortcut: 'KeyR',
+  ...pluginFieldsFrom(builtinDefinition('rect')),
   createTool: (context) => {
     return useRectTool(
       context.tree,

@@ -1,59 +1,58 @@
 /**
- * Plugin utility functions
- */
-
-import type { ToolPlugin } from './types'
-
-/**
- * Calculates topological sort order for plugin dependencies using DFS.
- * Ensures plugins are initialized in correct order: dependencies before dependents.
- * Uses 'visiting' set to detect circular dependencies during traversal.
+ * Shared dependency-graph utilities.
  *
- * @param plugins - Array of plugins to sort
- * @returns Array of plugin IDs in dependency order
- * @throws Error if circular dependency is detected
+ * The visiting-set DFS below is the single cycle detector: the registry's
+ * getDependencyOrder() and the lazy loader's load() both route through it, so a
+ * cycle is rejected before any promise can wait on itself.
  */
-export function getDependencyOrder(plugins: ToolPlugin[]): string[] {
-  const visited = new Set<string>()
+
+export interface DependencyNode {
+  id: string
+  dependencies: string[]
+}
+
+function walk(
+  id: string,
+  graph: Map<string, DependencyNode>,
+  visiting: Set<string>,
+  visited: Set<string>,
+  order: string[]
+): void {
+  if (visiting.has(id)) {
+    throw new Error(`Circular dependency detected involving plugin "${id}"`)
+  }
+  if (visited.has(id)) return
+
+  const node = graph.get(id)
+  if (!node) return
+
+  visiting.add(id)
+  for (const dependency of node.dependencies) {
+    walk(dependency, graph, visiting, visited, order)
+  }
+  visiting.delete(id)
+  visited.add(id)
+  order.push(id)
+}
+
+/** Topological order for the whole graph; throws (with the id) on any cycle. */
+export function getDependencyOrder(nodes: DependencyNode[]): string[] {
+  const graph = new Map(nodes.map((node) => [node.id, node]))
   const visiting = new Set<string>()
+  const visited = new Set<string>()
   const order: string[] = []
-  const pluginMap = new Map<string, ToolPlugin>()
-
-  for (const plugin of plugins) {
-    pluginMap.set(plugin.id, plugin)
+  for (const node of nodes) {
+    walk(node.id, graph, visiting, visited, order)
   }
+  return order
+}
 
-  const visit = (pluginId: string): void => {
-    if (visiting.has(pluginId)) {
-      throw new Error(`Circular dependency detected involving plugin "${pluginId}"`)
-    }
-    if (visited.has(pluginId)) {
-      return
-    }
-
-    const plugin = pluginMap.get(pluginId)
-    if (!plugin) {
-      return
-    }
-
-    visiting.add(pluginId)
-
-    if (plugin.metadata.dependencies) {
-      for (const depId of plugin.metadata.dependencies) {
-        visit(depId)
-      }
-    }
-
-    visiting.delete(pluginId)
-    visited.add(pluginId)
-    order.push(pluginId)
-  }
-
-  for (const plugin of plugins) {
-    if (!visited.has(plugin.id)) {
-      visit(plugin.id)
-    }
-  }
-
+/** Dependencies-first order for the subgraph reachable from rootId. */
+export function resolveLoadOrder(rootId: string, nodes: DependencyNode[]): string[] {
+  const graph = new Map(nodes.map((node) => [node.id, node]))
+  const visiting = new Set<string>()
+  const visited = new Set<string>()
+  const order: string[] = []
+  walk(rootId, graph, visiting, visited, order)
   return order
 }

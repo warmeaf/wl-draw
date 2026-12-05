@@ -2,7 +2,7 @@ import { useExportTool } from '@/plugins/composables/useExportTool'
 import { useHistory } from '@/plugins/composables/useHistory'
 import { useZoomTool } from '@/plugins/composables/useZoomTool'
 import type { CommandContext, CommandDefinition } from './registry'
-import { commandRegistry } from './registry'
+import { commandRegistry, toCommandId } from './registry'
 
 function exportCanvas(context: CommandContext, format: 'png' | 'jpg' | 'json'): void {
   const tree = context.session.tree
@@ -18,7 +18,7 @@ function exportCanvas(context: CommandContext, format: 'png' | 'jpg' | 'json'): 
   void exportTool.exportCanvas(format)
 }
 
-export const builtinCommands: CommandDefinition[] = [
+const definitions: Array<Omit<CommandDefinition, 'id'> & { id: string }> = [
   {
     id: 'exportPng',
     label: '导出图片',
@@ -107,6 +107,11 @@ export const builtinCommands: CommandDefinition[] = [
     },
   },
 ]
+
+export const builtinCommands: CommandDefinition[] = definitions.map((definition) => ({
+  ...definition,
+  id: toCommandId(definition.id),
+}))
 
 export function registerBuiltinCommands(): void {
   for (const command of builtinCommands) {

@@ -1,4 +1,5 @@
 export { builtinCommands, registerBuiltinCommands } from './builtin'
-export type { CommandContext, CommandDefinition } from './registry'
-export { CommandRegistry, commandRegistry } from './registry'
+export { createCommandContext } from './context'
+export type { CommandContext, CommandDefinition, CommandId } from './registry'
+export { CommandRegistry, commandRegistry, toCommandId } from './registry'
 export { useCommandRunner } from './useCommandRunner'

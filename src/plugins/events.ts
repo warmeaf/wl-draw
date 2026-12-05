@@ -324,8 +324,11 @@ export class PluginEventBus {
 
   once<T extends EventKey>(event: T, handler: EventHandler<T>): () => void {
     const bus = busMap[event]
-    // biome-ignore lint/suspicious/noExplicitAny: Type-safe wrapper around useEventBus
-    const unsubscribe = bus.on((payload: any) => {
+    const storedHandler = handler as unknown as StoredHandler
+    let fired = false
+    const wrappedHandler = (payload: PluginEventMap[T]) => {
+      if (fired) return
+      fired = true
       try {
         handler(payload)
       } catch (error) {
@@ -335,10 +338,20 @@ export class PluginEventBus {
           { event, operation: 'emit' }
         )
       } finally {
-        unsubscribe()
+        // Self-remove directly, so no forward reference to the returned off().
+        // biome-ignore lint/suspicious/noExplicitAny: Type-safe wrapper around useEventBus
+        bus.off(wrappedHandler as any)
+        this.untrackWrapper(event, storedHandler, wrappedHandler as unknown as StoredHandler)
       }
-    })
-    return unsubscribe
+    }
+    // Track the wrapper so off() and unsubscribeAll() can cancel a once().
+    this.trackWrapper(event, storedHandler, wrappedHandler as unknown as StoredHandler)
+    // biome-ignore lint/suspicious/noExplicitAny: Type-safe wrapper around useEventBus
+    const unsubscribe = bus.on(wrappedHandler as any)
+    return () => {
+      unsubscribe()
+      this.untrackWrapper(event, storedHandler, wrappedHandler as unknown as StoredHandler)
+    }
   }
 }
 

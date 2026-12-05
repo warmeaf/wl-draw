@@ -103,12 +103,27 @@ export type LazyPluginLoader = () => Promise<ToolPlugin>
 
 export type PluginDefinition = ToolPlugin | LazyPluginLoader
 
-export interface PluginMetadataInfo {
+export interface PluginState {
+  id: string
+  status: 'registered' | 'activated' | 'deactivated' | 'error'
+  registeredAt: Date
+  activatedAt?: Date
+  deactivatedAt?: Date
+  error?: string
+}
+
+/**
+ * Descriptive record cached for registered plugins (including lazy ones before
+ * their code is loaded). Distinct from PluginMetadata, which is the small
+ * version/dependency bag attached to a ToolPlugin.
+ */
+export interface PluginDescriptor {
   id: string
   name: string
   type: string
   metadata: PluginMetadata
   category?: PluginCategory
+  capabilities?: PluginCapabilities
   ui?: ToolPluginUI
   shortcut?: string
 }

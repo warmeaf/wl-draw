@@ -62,6 +62,76 @@ test('快照按写入顺序读回，覆盖写入不留陈旧记录', async ({ pa
   expect(await loadExportedAt(page)).toEqual(['only'])
 })
 
+test('旧格式（exportedAt 作 key、无 index）的快照升级后仍读得回', async ({ page }) => {
+  await page.goto('/')
+  await clearSnapshots(page)
+  await page.evaluate(async () => {
+    const docSpecifier = '/src/history/document.ts'
+    const dbSpecifier = '/src/plugins/utils/indexedDB.ts'
+    const { createCanvasDocument } = await import(/* @vite-ignore */ docSpecifier)
+    const db = await import(/* @vite-ignore */ dbSpecifier)
+    const styles = {
+      fillColor: '#ffffff',
+      strokeColor: '#000000',
+      strokeWidth: 2,
+      fontSize: 16,
+      textColor: '#000000',
+    }
+    const make = (exportedAt: string) => ({
+      key: `snapshot:${exportedAt}`,
+      snapshot: createCanvasDocument({ exportedAt, zoom: 1, styles, objects: [] }),
+      exportedAt,
+    })
+    const connection = await db.openDatabase()
+    const transaction = connection.transaction('snapshots', 'readwrite')
+    const store = transaction.objectStore('snapshots')
+    store.put(make('2026-01-01T00:00:00.000Z'))
+    store.put(make('2026-01-01T00:00:01.000Z'))
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve()
+      transaction.onerror = () => reject(transaction.error ?? new Error('tx failed'))
+    })
+    connection.close()
+  })
+  expect(await loadExportedAt(page)).toEqual([
+    '2026-01-01T00:00:00.000Z',
+    '2026-01-01T00:00:01.000Z',
+  ])
+})
+
+test('旧版单条 snapshots 记录仍能读回', async ({ page }) => {
+  await page.goto('/')
+  await clearSnapshots(page)
+  await page.evaluate(async () => {
+    const docSpecifier = '/src/history/document.ts'
+    const dbSpecifier = '/src/plugins/utils/indexedDB.ts'
+    const { createCanvasDocument } = await import(/* @vite-ignore */ docSpecifier)
+    const db = await import(/* @vite-ignore */ dbSpecifier)
+    const styles = {
+      fillColor: '#ffffff',
+      strokeColor: '#000000',
+      strokeWidth: 2,
+      fontSize: 16,
+      textColor: '#000000',
+    }
+    const snapshots = ['legacy-a', 'legacy-b'].map((exportedAt) =>
+      createCanvasDocument({ exportedAt, zoom: 1, styles, objects: [] })
+    )
+    const connection = await db.openDatabase()
+    const transaction = connection.transaction('snapshots', 'readwrite')
+    transaction.objectStore('snapshots').put({ key: 'snapshots', snapshots })
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve()
+      transaction.onerror = () => reject(transaction.error ?? new Error('tx failed'))
+    })
+    connection.close()
+  })
+  expect(await loadExportedAt(page)).toEqual(['legacy-a', 'legacy-b'])
+  // 首次保存后旧记录被删掉，改写成新的索引格式。
+  await saveSnapshots(page, ['legacy-a', 'legacy-b', 'legacy-c'])
+  expect(await loadExportedAt(page)).toEqual(['legacy-a', 'legacy-b', 'legacy-c'])
+})
+
 test('屏蔽 navigator.locks 后仍能正确持久化（不依赖可选 API）', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true })

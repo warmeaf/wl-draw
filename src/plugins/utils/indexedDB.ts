@@ -25,7 +25,9 @@ const META_KEY = 'meta'
 
 interface StoredSnapshot {
   key: string
-  index: number
+  // 旧版记录以 `snapshot:<exportedAt>` 为 key、没有 index；升级时要能读回，
+  // 否则用户已有的画板会在升级瞬间被判为空并丢掉。
+  index?: number
   snapshot: HistorySnapshot
   exportedAt: string
 }
@@ -101,10 +103,20 @@ function isStoredSnapshot(value: unknown): value is StoredSnapshot {
   return (
     typeof value.key === 'string' &&
     value.key.startsWith(SNAPSHOT_KEY_PREFIX) &&
-    typeof value.index === 'number' &&
+    (value.index === undefined || typeof value.index === 'number') &&
     typeof value.exportedAt === 'string' &&
     isRecord(value.snapshot)
   )
+}
+
+/** 新格式按 index 排；旧格式（无 index）按 exportedAt 排，保证升级后顺序不丢。 */
+function compareStoredSnapshots(left: StoredSnapshot, right: StoredSnapshot): number {
+  const leftIndexed = typeof left.index === 'number'
+  const rightIndexed = typeof right.index === 'number'
+  if (leftIndexed && rightIndexed) return (left.index as number) - (right.index as number)
+  if (leftIndexed) return -1
+  if (rightIndexed) return 1
+  return left.exportedAt.localeCompare(right.exportedAt) || left.key.localeCompare(right.key)
 }
 
 function isMetaRecord(value: unknown): value is MetaRecord {
@@ -189,7 +201,7 @@ export async function loadSnapshotState(): Promise<SnapshotState> {
     const records = await readAllRecords(db)
     const stored = records
       .filter(isStoredSnapshot)
-      .sort((left, right) => left.index - right.index)
+      .sort(compareStoredSnapshots)
       .map((record) => record.snapshot)
     const revision = records.find(isMetaRecord)?.revision ?? 0
 

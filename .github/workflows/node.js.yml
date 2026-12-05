@@ -38,17 +38,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Lint and format
-        run: pnpm check:ci
+      - name: Fetch tla2tools.jar
+        run: |
+          mkdir -p tla/.cache
+          curl -fL -o tla/.cache/tla2tools.jar \
+            https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
 
-      - name: Run tests
-        run: pnpm exec vitest run
-
-      - name: Audit production dependencies
-        run: pnpm audit --prod
-
-      - name: Build project
-        run: pnpm build
+      # 规则只存在一处：不让 CI 复制一份清单，统一调用同一个入口。
+      - name: Agent rules (single entry, --all)
+        run: node tools/agent-rules/verify.mjs --all
 
       - name: Setup Pages
         uses: actions/configure-pages@v4

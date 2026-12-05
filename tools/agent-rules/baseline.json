@@ -1,0 +1,19 @@
+{
+  "_comment": "审计时既有违规的棘轮基线；机制保留，新增违规一律拦。waivers 的 recorded 是登记值，当前值超过它即失败；reason 说明为何豁免。key 为 rule 产生的违规 key，见 tools/agent-rules/check.mjs。",
+  "readme-links": {
+    "waivers": {
+      "README.md -> docs/插件开发指南.md": {
+        "recorded": 1,
+        "reason": "审计时用户已删除该文档；按 skill「不夹带、不覆盖」不恢复，仅登记豁免。"
+      },
+      "README.md -> docs/插件化架构评分报告.md": {
+        "recorded": 1,
+        "reason": "README 的历史链接，指向从未纳入版本库的文档；登记豁免，不新建该文档。"
+      },
+      "README.md -> LICENSE": {
+        "recorded": 1,
+        "reason": "README 引用但仓库未纳入 LICENSE 文件；登记豁免，不顺手补文件。"
+      }
+    }
+  }
+}

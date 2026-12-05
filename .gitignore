@@ -12,6 +12,9 @@ components.d.ts
 node_modules
 dist
 dist-ssr
+tla/.cache/
+tla/states/
+tla/*_TTrace_*
 *.local
 .lavish
 

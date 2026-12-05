@@ -1,0 +1,100 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  ALWAYS_CHECKS,
+  COMMANDS,
+  GENERATED_ARTIFACTS,
+  GUARDRAIL_LINE,
+  PATH_CHECKS,
+  changedPaths,
+  computePlan,
+  parseChangedPaths,
+} from './verify.mjs'
+
+test('computePlan: 无改动也跑永远检查项', () => {
+  assert.deepEqual(computePlan([]), ALWAYS_CHECKS)
+})
+
+test('computePlan: src/ 触发 typecheck / lint / format / test / build', () => {
+  const plan = computePlan(['src/plugins/registry.ts'])
+  for (const name of ['typecheck', 'lint', 'format', 'test', 'build']) {
+    assert.ok(plan.includes(name), `缺少 ${name}`)
+  }
+  assert.ok(!plan.includes('tla'), 'src/ 不应触发模型检查')
+})
+
+test('computePlan: tla/ 触发模型检查', () => {
+  assert.ok(computePlan(['tla/history_persistence.tla']).includes('tla'))
+})
+
+test('computePlan: 未映射的路径不额外触发', () => {
+  assert.deepEqual(computePlan(['README.md']), ALWAYS_CHECKS)
+})
+
+test('computePlan: --all 跑全部且顺序稳定', () => {
+  const expected = Object.keys(COMMANDS)
+  assert.deepEqual(computePlan([], { all: true }), expected)
+  assert.deepEqual(computePlan(['src/a.ts'], { all: true }), expected)
+})
+
+test('computePlan: 多路径命中取并集且去重', () => {
+  const plan = computePlan(['src/a.ts', 'src/b.ts', 'tla/x.tla'])
+  assert.equal(new Set(plan).size, plan.length)
+  assert.ok(plan.includes('tla') && plan.includes('build'))
+})
+
+test('parseChangedPaths: 非 ASCII 路径不被吞掉', () => {
+  const stdout = 'src/a.ts\ndocs/插件开发指南.md\ntla/反例.cfg\n'
+  assert.deepEqual(parseChangedPaths(stdout), [
+    'src/a.ts',
+    'docs/插件开发指南.md',
+    'tla/反例.cfg',
+  ])
+})
+
+test('parseChangedPaths: 生成的工件不算改动', () => {
+  const stdout = `dist/index.html\ncoverage/lcov.info\ntla/.cache/tla2tools.jar\n.artideck/sdd/x/progress.md\nsrc/a.ts\n`
+  assert.deepEqual(parseChangedPaths(stdout), ['src/a.ts'])
+  for (const prefix of GENERATED_ARTIFACTS) assert.ok(prefix.endsWith('/'))
+})
+
+test('parseChangedPaths: 去重与空白行', () => {
+  assert.deepEqual(parseChangedPaths('src/a.ts\n\nsrc/a.ts\n  src/b.ts  \n'), [
+    'src/a.ts',
+    'src/b.ts',
+  ])
+})
+
+test('changedPaths: 两次 git 调用都带 core.quotePath=false', () => {
+  const calls = []
+  const git = (args) => {
+    calls.push(args)
+    return args[2] === 'diff' ? 'src/a.ts\ndocs/插件开发指南.md\n' : 'tla/反例.cfg\n'
+  }
+  const paths = changedPaths('/fake-checkout', { git })
+  assert.equal(calls.length, 2)
+  for (const args of calls) {
+    assert.deepEqual(args.slice(0, 2), ['-c', 'core.quotePath=false'])
+  }
+  assert.deepEqual(paths, ['src/a.ts', 'docs/插件开发指南.md', 'tla/反例.cfg'])
+})
+
+test('changedPaths: 工作树改动 + 未跟踪文件都算改动', () => {
+  const git = (args) => (args[2] === 'diff' ? 'src/a.ts\n' : 'tools/agent-rules/new.mjs\n')
+  assert.deepEqual(changedPaths('/fake-checkout', { git }), [
+    'src/a.ts',
+    'tools/agent-rules/new.mjs',
+  ])
+})
+
+test('PATH_CHECKS: 每个映射的检查名都在 COMMANDS 里', () => {
+  for (const [, checks] of PATH_CHECKS) {
+    for (const name of checks) assert.ok(name in COMMANDS, `未知检查 ${name}`)
+  }
+  for (const name of ALWAYS_CHECKS) assert.ok(name in COMMANDS)
+})
+
+test('护栏只有一句话且指回 AGENTS.md', () => {
+  assert.match(GUARDRAIL_LINE, /AGENTS\.md/)
+  assert.equal(GUARDRAIL_LINE.split('。').filter(Boolean).length, 1)
+})

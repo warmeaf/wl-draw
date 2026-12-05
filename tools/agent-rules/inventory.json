@@ -1,0 +1,386 @@
+{
+  "_comment": "审计台账，不是指令文件。字节数为审计当时实测值；被用户删除的文件按 HEAD 记录并注明「审计当时的记录」。`.agents/` 未纳入 HEAD，其字节为工作树实测。class: 复述代码 / 可机械化 / 判断性。disposition: 删 / <检查器规则名> / 保留。",
+  "project": "wl-draw",
+  "audit_date": "2026-12-05",
+  "audit_head": "e964295",
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "bytes_at_audit": 8786,
+      "bytes_current": 2166,
+      "type": "始终注入",
+      "note": "审计时为 215 行通用模板，全篇 <...> 占位符；本次按 references/agents-template.md 重建，消融裁决后 36 行 / 2166 字节。",
+      "disposition": "删（旧内容）→ 保留精简版"
+    },
+    {
+      "path": "README.md",
+      "bytes_at_audit": 15613,
+      "bytes_current": 15613,
+      "type": "按需打开",
+      "note": "项目说明文档，非面向智能体的指令；审计时未打开即不占上下文。",
+      "disposition": "保留（链接有效性交给 readme-links 检查）"
+    },
+    {
+      "path": "docs/architecture-review-2026-11-29.md",
+      "bytes_at_audit": 28248,
+      "bytes_current": 0,
+      "type": "按需打开",
+      "note": "一次性架构审查报告，属生成物/日志，非 agent-facing 指令；审计时已被用户删除（git status: D）。审计当时的记录，不恢复。",
+      "disposition": "保留删除状态（用户所有）"
+    },
+    {
+      "path": "docs/插件开发指南.md",
+      "bytes_at_audit": 29711,
+      "bytes_current": 0,
+      "type": "按需打开",
+      "note": "插件开发文档；审计时已被用户删除（git status: D）。README 指向它的链接由 readme-links 规则登记豁免。审计当时的记录，不恢复。",
+      "disposition": "保留删除状态（用户所有）"
+    },
+    {
+      "path": ".agents/skills/agent-context-bootstrap/SKILL.md",
+      "bytes_at_audit": 6135,
+      "bytes_current": 6135,
+      "type": "按需打开",
+      "note": "会话调用的方法论 skill，按需加载，不是始终注入的项目指令；`.agents/` 未纳入 HEAD，字节为工作树实测。",
+      "disposition": "保留（工具，不计入上下文成本）"
+    },
+    {
+      "path": ".agents/skills/agent-context-bootstrap/references/agents-template.md",
+      "bytes_at_audit": 4863,
+      "bytes_current": 4863,
+      "type": "按需打开",
+      "note": "方法论 reference，按需打开；`.agents/` 未纳入 HEAD，字节为工作树实测。",
+      "disposition": "保留（工具，不计入上下文成本）"
+    },
+    {
+      "path": ".agents/skills/agent-context-bootstrap/references/rules-toolchain.md",
+      "bytes_at_audit": 7180,
+      "bytes_current": 7180,
+      "type": "按需打开",
+      "note": "方法论 reference，按需打开；`.agents/` 未纳入 HEAD，字节为工作树实测。",
+      "disposition": "保留（工具，不计入上下文成本）"
+    },
+    {
+      "path": ".agents/skills/agent-context-bootstrap/references/tla-methodology.md",
+      "bytes_at_audit": 4557,
+      "bytes_current": 4557,
+      "type": "按需打开",
+      "note": "方法论 reference，按需打开；`.agents/` 未纳入 HEAD，字节为工作树实测。",
+      "disposition": "保留（工具，不计入上下文成本）"
+    },
+    {
+      "path": "tools/agent-rules/inventory.json",
+      "bytes_at_audit": null,
+      "bytes_current": 13206,
+      "type": "按需打开",
+      "note": "本台账本身。审计台账不是指令，不注入。",
+      "disposition": "保留"
+    },
+    {
+      "path": "tools/agent-rules/baseline.json",
+      "bytes_at_audit": null,
+      "bytes_current": 898,
+      "type": "按需打开",
+      "note": "棘轮基线，供检查器读取。",
+      "disposition": "保留"
+    },
+    {
+      "path": "tools/agent-rules/check.mjs",
+      "bytes_at_audit": null,
+      "bytes_current": 8184,
+      "type": "按需打开",
+      "note": "零依赖检查器。",
+      "disposition": "保留"
+    },
+    {
+      "path": "tools/agent-rules/check.test.mjs",
+      "bytes_at_audit": null,
+      "bytes_current": 6423,
+      "type": "按需打开",
+      "note": "检查器单元测试。",
+      "disposition": "保留"
+    },
+    {
+      "path": "tools/agent-rules/verify.mjs",
+      "bytes_at_audit": null,
+      "bytes_current": 4491,
+      "type": "按需打开",
+      "note": "唯一入口。",
+      "disposition": "保留"
+    },
+    {
+      "path": "tools/agent-rules/verify.test.mjs",
+      "bytes_at_audit": null,
+      "bytes_current": 3455,
+      "type": "按需打开",
+      "note": "编排逻辑单元测试。",
+      "disposition": "保留"
+    },
+    {
+      "path": "tla/METHODOLOGY.md",
+      "bytes_at_audit": null,
+      "bytes_current": 3249,
+      "type": "按需打开",
+      "note": "建模方法长期说明。",
+      "disposition": "保留"
+    },
+    {
+      "path": "tla/FINDINGS.md",
+      "bytes_at_audit": null,
+      "bytes_current": 4569,
+      "type": "按需打开",
+      "note": "反例轨迹与修复建议；消融裁决后 AGENTS.md 不再含该指针，改由 verify.mjs 的 tla/ 路径触发与 CI 强制。",
+      "disposition": "保留"
+    },
+    {
+      "path": "tla/REPRO.md",
+      "bytes_at_audit": null,
+      "bytes_current": 2841,
+      "type": "按需打开",
+      "note": "在线复现说明。",
+      "disposition": "保留"
+    }
+  ],
+  "totals": {
+    "always_injected_files_before": 1,
+    "always_injected_bytes_before": 8786,
+    "always_injected_files_after": 1,
+    "always_injected_bytes_after": 2166,
+    "bytes_saved": 6620,
+    "percent_saved": 75.3,
+    "on_demand_bytes_at_audit": 96307,
+    "note": "按需打开的文档只有在被打开时才占上下文；AGENTS.md 是唯一始终注入的文件，精简它才有确定收益。"
+  },
+  "statements": [
+    {
+      "file": "AGENTS.md",
+      "n": "§0 项目参数表（15 行 <...> 占位符）",
+      "count": 15,
+      "class": "复述代码",
+      "disposition": "删",
+      "note": "参数值全在项目配置里，占位符从未填写。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§0 bash 命令块（cd/build/check/verify）",
+      "count": 1,
+      "class": "可机械化",
+      "disposition": "required-scripts + 校验入口指针",
+      "note": "脚本键与命令收进单一入口。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§1.1 目标（3 条）",
+      "count": 3,
+      "class": "判断性",
+      "disposition": "删",
+      "note": "「禁止大爆炸重写」等与模板 8 条原则重复，且无项目特有信息。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§1.2 原则（7 条：SSOT/Canonical/Deep Modules/...）",
+      "count": 7,
+      "class": "判断性",
+      "disposition": "删（由模板 8 条通用原则替代）",
+      "note": "与《软件设计哲学》要点同义，模板已逐字给出。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§1.3 权威来源表（6 行）",
+      "count": 6,
+      "class": "复述代码",
+      "disposition": "删",
+      "note": "占位符未填写，且复述目录结构。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§1.3 权威来源条目（5 条）",
+      "count": 5,
+      "class": "判断性",
+      "disposition": "删",
+      "note": "通用架构判断，模板已覆盖。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§1.4 依赖方向（9 条）",
+      "count": 9,
+      "class": "判断性",
+      "disposition": "删",
+      "note": "与模板「不同层、不同抽象」「信息隐藏」重复。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§1.5 治理循环（12 步）",
+      "count": 12,
+      "class": "可机械化",
+      "disposition": "删",
+      "note": "流程清单从未被执行；可机械化的部分（验证、更新台账）交给入口按路径触发。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§1.5 Deletion Test",
+      "count": 1,
+      "class": "判断性",
+      "disposition": "删",
+      "note": "与模板「合并还是拆分以减少复杂度」重复。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§1.6 工作方式 bash 块（git worktree add）",
+      "count": 1,
+      "class": "可机械化",
+      "disposition": "删",
+      "note": "复述 git 命令，非项目特有。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§1.6 工作方式条目（5 条）",
+      "count": 5,
+      "class": "可机械化",
+      "disposition": "删",
+      "note": "进度/任务池/ADR 文件在本项目不存在，属空占位。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§1.7 验收（8 条）",
+      "count": 8,
+      "class": "可机械化",
+      "disposition": "typecheck / lint / format / test / build 由入口按路径触发",
+      "note": "有唯一正确答案，改成检查。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§1.8 禁止（7 条）",
+      "count": 7,
+      "class": "判断性",
+      "disposition": "删",
+      "note": "与模板 8 条原则重复。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§2.1 载体表（2 行 whiteboard/html）",
+      "count": 2,
+      "class": "复述代码",
+      "disposition": "删",
+      "note": "本项目无这两个目录，占位符。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§2.1 载体条目（5 条）",
+      "count": 5,
+      "class": "可机械化",
+      "disposition": "删",
+      "note": "「同主题只改现有 artifact」等由 artifacts skill 自己说明。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§2.2 Artideck（3 条）",
+      "count": 3,
+      "class": "可机械化",
+      "disposition": "删 → 保留 1 条短指针",
+      "note": "压成「页面与素材展示用 adeck:artifacts…仅人类要求时发布」。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§2.3 Tabbit（5 条）",
+      "count": 5,
+      "class": "可机械化",
+      "disposition": "删 → 并入同一条短指针",
+      "note": "细节交给 tabbit skill。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§2.4 完成定义（6 条）",
+      "count": 6,
+      "class": "可机械化",
+      "disposition": "删",
+      "note": "由 verify.mjs 的 --all 路径与 CI 覆盖。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§3.1 前置验证触发（9 条）",
+      "count": 9,
+      "class": "判断性",
+      "disposition": "删",
+      "note": "通用风险清单，与模板「定义错误不存在」重复。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§3.2 验证流程（7 步）",
+      "count": 7,
+      "class": "可机械化",
+      "disposition": "删",
+      "note": "验证目录 <VALIDATION_DIR> 在本项目不存在。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§3.3 记录内容（1 条）",
+      "count": 1,
+      "class": "可机械化",
+      "disposition": "删",
+      "note": "同上。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§3.4 门禁（6 条）",
+      "count": 6,
+      "class": "可机械化",
+      "disposition": "删",
+      "note": "「关键链路无验证文档不开始实现」在本项目无对应载体。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "§4 交付（4 条）",
+      "count": 4,
+      "class": "可机械化",
+      "disposition": "删 → 保留 1 条短指针（本地 commit 不 push）",
+      "note": "「跑 CHECK/VERIFY」交给入口；提交策略是无法机械判定的判断，保留为指针。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "新增：模板 8 条《软件设计哲学》要点",
+      "count": 8,
+      "class": "判断性",
+      "disposition": "保留（逐字复制）",
+      "note": "模板规定为通用内容，必须保留。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "新增：前端 3 条 / 后端 1 条 / 测试 3 条",
+      "count": 7,
+      "class": "判断性",
+      "disposition": "保留（逐字复制）",
+      "note": "模板规定为通用内容，必须保留。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "新增：一句话项目定位",
+      "count": 1,
+      "class": "判断性",
+      "disposition": "保留",
+      "note": "说明单一 pnpm 包、无子项目。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "新增：4 条项目特有短指针",
+      "count": 4,
+      "class": "判断性",
+      "disposition": "删（消融裁决：C 胜出）",
+      "note": "B 的中位数未比 C 高出 0.5 分，按预登记精简规则丢弃较大集，4 条短指针删除。"
+    },
+    {
+      "file": "AGENTS.md",
+      "n": "新增：## 校验入口 1 条",
+      "count": 1,
+      "class": "判断性",
+      "disposition": "保留",
+      "note": "指向 node tools/agent-rules/verify.mjs，附 --dry-run / --all。"
+    }
+  ],
+  "ablation": {
+    "status": "done",
+    "winner": "c",
+    "rule": "较大集中位数未比较小集高出 0.5 分即丢弃较大集",
+    "note": "结论已固化进精简后的 AGENTS.md；实验档案为一次性产物，不入库，完整数据见交付说明。"
+  }
+}

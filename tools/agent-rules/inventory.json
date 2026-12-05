@@ -81,7 +81,7 @@
       "bytes_at_audit": null,
       "bytes_current": 898,
       "type": "按需打开",
-      "note": "棘轮基线，供检查器读取。",
+      "note": "棘轮基线，供检查器读取。全量修复后 3 条 readme-links 豁免已移除（README 死链已修），当前无豁免；checkBaselineIntegrity 会拦下畸形/陈旧豁免。",
       "disposition": "保留"
     },
     {

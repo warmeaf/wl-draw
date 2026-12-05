@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { runRules, buildContext, countLines, LIMITS } from './check.mjs'
+import { applyRatchet, runRules, buildContext, countLines, LIMITS } from './check.mjs'
 
 const SCRIPTS = {
   build: '',
@@ -8,7 +8,6 @@ const SCRIPTS = {
   'lint:check': '',
   'format:check': '',
   test: '',
-  'check:ci': '',
 }
 
 const BASE_FILES = {
@@ -194,4 +193,70 @@ test('LIMITS 与仓库实测一致（41 行 / 2409 字节 / 最坏 810 行）', 
   assert.equal(LIMITS.AGENTS_MD_MAX_LINES, 52)
   assert.equal(LIMITS.AGENTS_MD_MAX_BYTES, 3000)
   assert.equal(LIMITS.SOURCE_MAX_LINES, 850)
+})
+
+// ---- H2/D8 回归：规则链自身不得再被绕过 ----
+
+test('readme-links: 嵌套图片徽章里的链接也被抓到', () => {
+  const violations = check({
+    files: {
+      'README.md': '[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)\n',
+    },
+  })
+  assert.deepEqual(
+    of(violations, 'readme-links').map((v) => v.key),
+    ['README.md -> LICENSE']
+  )
+})
+
+test('applyRatchet: 空对象 waiver 不能成为永久豁免', () => {
+  const violations = applyRatchet(
+    [{ rule: 'r', file: 'f', key: 'k', message: 'm', value: 5 }],
+    { r: { waivers: { k: {} } } }
+  )
+  assert.equal(violations.length, 1, 'recorded 缺失的 waiver 必须让违规继续上报')
+})
+
+test('applyRatchet: 无 value 的违规不会被豁免静默丢弃', () => {
+  const violations = applyRatchet([{ rule: 'r', file: 'f', key: 'k', message: 'm' }], {
+    r: { waivers: { k: { recorded: 1, reason: 'x' } } },
+  })
+  assert.equal(violations.length, 1, '无法比较的违规不能被棘轮放行')
+})
+
+test('baseline-integrity: 缺 recorded/reason 的 waiver 被抓到', () => {
+  const violations = check({
+    baseline: { 'readme-links': { waivers: { 'README.md -> x.md': {} } } },
+  })
+  assert.ok(
+    of(violations, 'baseline-integrity').some((v) => v.key.includes('README.md -> x.md')),
+    '畸形 waiver 必须被检查器本身拦下'
+  )
+})
+
+test('baseline-integrity: 陈旧豁免（已无对应违规）被抓到', () => {
+  const violations = check({
+    baseline: {
+      'readme-links': {
+        waivers: { 'README.md -> gone.md': { recorded: 1, reason: '已删除的链接' } },
+      },
+    },
+  })
+  assert.ok(
+    of(violations, 'baseline-integrity').some((v) => v.key.includes('gone.md')),
+    '不再对应任何真实违规的豁免必须删除'
+  )
+})
+
+test('baseline-integrity: 合法且正在使用的豁免不误报', () => {
+  const violations = check({
+    files: { 'README.md': '[x](./docs/old.md)\n' },
+    baseline: {
+      'readme-links': {
+        waivers: { 'README.md -> docs/old.md': { recorded: 1, reason: '审计时既有' } },
+      },
+    },
+  })
+  assert.equal(of(violations, 'baseline-integrity').length, 0)
+  assert.equal(of(violations, 'readme-links').length, 0)
 })

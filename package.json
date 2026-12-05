@@ -13,11 +13,10 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest --coverage",
     "lint": "biome lint --write .",
-    "lint:check": "biome lint .",
+    "lint:check": "biome lint --error-on-warnings .",
     "format": "biome format --write .",
     "format:check": "biome format .",
     "check": "biome check --write .",
-    "check:ci": "biome ci .",
     "prepare": "husky",
     "preinstall": "npx only-allow pnpm"
   },
@@ -27,6 +26,7 @@
     ]
   },
   "engines": {
+    "node": ">=24.15.0",
     "npm": "Use pnpm instead",
     "yarn": "Use pnpm instead",
     "pnpm": ">=8.0.0"

@@ -12,9 +12,13 @@ components.d.ts
 node_modules
 dist
 dist-ssr
+coverage
 tla/.cache/
 tla/states/
 tla/*_TTrace_*
+playwright-report
+test-results
+.artideck
 *.local
 .lavish
 

@@ -22,6 +22,11 @@ export const ALWAYS_CHECKS = ['rules', 'rulesTests']
 
 export const PATH_CHECKS = [
   ['src/', ['typecheck', 'lint', 'format', 'test', 'build']],
+  // 这三处正是 TLA+ 模型刻画的真实代码窗口（见 tla/FINDINGS.md:68），
+  // 改动它们必须重跑模型，不能只靠人工记得。
+  ['src/history/', ['tla']],
+  ['src/plugins/utils/indexedDB.ts', ['tla']],
+  ['src/plugins/registry.ts', ['tla']],
   ['tests/', ['typecheck', 'lint', 'format', 'test']],
   ['tools/agent-rules/', ['rules', 'rulesTests']],
   ['tla/', ['tla']],
@@ -34,7 +39,12 @@ export const PATH_CHECKS = [
   ['.github/workflows/', ['rules', 'rulesTests']],
 ]
 
-export const GENERATED_ARTIFACTS = ['dist/', 'coverage/', 'tla/.cache/', '.artideck/']
+// 只列真正由测试/构建生成的工件。`.artideck/` 是 SDD 工作区，由 .gitignore 排除，
+// 不该在这里被无条件吞掉 —— 否则该目录下任何真实改动都会被静默放行。
+export const GENERATED_ARTIFACTS = ['dist/', 'coverage/', 'tla/.cache/']
+
+// 空树对象：浅仓库（无 HEAD~1）时用它作为 diff 基线，让首次提交的全部文件都算改动。
+export const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 
 export const GUARDRAIL_LINE = '自行判断本次代码改动是否遵循 AGENTS.md 的原则。'
 
@@ -59,22 +69,46 @@ export function parseChangedPaths(stdout) {
   for (const raw of stdout.split('\n')) {
     const p = raw.trim()
     if (!p || seen.has(p)) continue
-    // 测试/构建自己生成的工件不算改动，否则每次跑入口都会误触发同一批检查
-    if (GENERATED_ARTIFACTS.some((g) => p === g || p.startsWith(g))) continue
+    // 测试/构建自己生成的工件不算改动，否则每次跑入口都会误触发同一批检查。
+    // g 带尾斜杠，比较时要去掉；`p === g` 永远为假，是个死分支。
+    if (GENERATED_ARTIFACTS.some((g) => p === g.slice(0, -1) || p.startsWith(g))) continue
     seen.add(p)
     out.push(p)
   }
   return out
 }
 
+// 基线决定「已提交的改动算不算改动」。只比较 HEAD 时，一旦代码提交，
+// `git diff HEAD` 为空，入口就悄悄降级成只跑 rules/rulesTests —— AGENTS.md 的
+// 「涉及代码更改必须校验」被绕过。用 merge-base 与上游比较可覆盖整个提交区间；
+// 本地无上游时退回父提交，浅仓库退回空树。
+export function resolveBase(run) {
+  for (const ref of ['@{upstream}', 'origin/HEAD', 'origin/main']) {
+    try {
+      const out = run(['merge-base', 'HEAD', ref]).trim()
+      if (out) return out
+    } catch {
+      // 该 ref 不存在，试下一个
+    }
+  }
+  try {
+    const parent = run(['rev-parse', 'HEAD~1']).trim()
+    if (parent) return parent
+  } catch {
+    // 根提交
+  }
+  return EMPTY_TREE
+}
+
 export function changedPaths(root, opts = {}) {
   // git 默认会对非 ASCII 路径加引号并转义八进制，路径前缀匹配会静默漏掉该目录。
-  // 两次调用都显式关掉 quotePath，并写进 verify.test.mjs 的回归测试。
+  // 每次调用都显式关掉 quotePath，并写进 verify.test.mjs 的回归测试。
   const invoke =
     opts.git ??
     ((fullArgs) => execFileSync('git', fullArgs, { cwd: root, encoding: 'utf8' }))
   const run = (args) => invoke(['-c', 'core.quotePath=false', ...args])
-  const diff = run(['diff', 'HEAD', '--name-only'])
+  const base = opts.base ?? resolveBase(run)
+  const diff = run(['diff', base, '--name-only'])
   const others = run(['ls-files', '--others', '--exclude-standard'])
   return parseChangedPaths(`${diff}\n${others}`)
 }

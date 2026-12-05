@@ -5,6 +5,7 @@
 <script setup lang="ts">
 import type { GlobalThemeOverrides } from 'naive-ui'
 import { provide } from 'vue'
+import CanvasBoard from '@/components/CanvasBoard.vue'
 import { elementPopoverKey } from '@/composables/state/elementPopoverContext'
 import { useElementPopover } from '@/composables/state/useElementPopover'
 import { themeColors } from '@/config/theme'
@@ -34,7 +35,7 @@ const historyStore = useHistoryStore()
       >
         {{ historyStore.persistenceError }}
       </div>
-      <div class="flex-1 relative overflow-hidden pt-0"><Canvas /></div>
+      <div class="flex-1 relative overflow-hidden pt-0"><CanvasBoard /></div>
     </div>
   </n-config-provider>
 </template>

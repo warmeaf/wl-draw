@@ -3,12 +3,14 @@ import assert from 'node:assert/strict'
 import {
   ALWAYS_CHECKS,
   COMMANDS,
+  EMPTY_TREE,
   GENERATED_ARTIFACTS,
   GUARDRAIL_LINE,
   PATH_CHECKS,
   changedPaths,
   computePlan,
   parseChangedPaths,
+  resolveBase,
 } from './verify.mjs'
 
 test('computePlan: 无改动也跑永远检查项', () => {
@@ -16,11 +18,21 @@ test('computePlan: 无改动也跑永远检查项', () => {
 })
 
 test('computePlan: src/ 触发 typecheck / lint / format / test / build', () => {
-  const plan = computePlan(['src/plugins/registry.ts'])
+  const plan = computePlan(['src/components/Toolbar.vue'])
   for (const name of ['typecheck', 'lint', 'format', 'test', 'build']) {
     assert.ok(plan.includes(name), `缺少 ${name}`)
   }
-  assert.ok(!plan.includes('tla'), 'src/ 不应触发模型检查')
+  assert.ok(!plan.includes('tla'), '普通 src 文件不应触发模型检查')
+})
+
+test('computePlan: 并发模型涉及的 src 文件触发 tla', () => {
+  for (const p of [
+    'src/history/persistence.ts',
+    'src/plugins/utils/indexedDB.ts',
+    'src/plugins/registry.ts',
+  ]) {
+    assert.ok(computePlan([p]).includes('tla'), `${p} 改动必须重跑 TLA+ 模型`)
+  }
 })
 
 test('computePlan: tla/ 触发模型检查', () => {
@@ -53,9 +65,16 @@ test('parseChangedPaths: 非 ASCII 路径不被吞掉', () => {
 })
 
 test('parseChangedPaths: 生成的工件不算改动', () => {
-  const stdout = `dist/index.html\ncoverage/lcov.info\ntla/.cache/tla2tools.jar\n.artideck/sdd/x/progress.md\nsrc/a.ts\n`
+  const stdout = `dist/index.html\ncoverage/lcov.info\ntla/.cache/tla2tools.jar\nsrc/a.ts\n`
   assert.deepEqual(parseChangedPaths(stdout), ['src/a.ts'])
   for (const prefix of GENERATED_ARTIFACTS) assert.ok(prefix.endsWith('/'))
+})
+
+test('parseChangedPaths: .artideck/ 不再被静默丢弃', () => {
+  assert.deepEqual(parseChangedPaths('.artideck/sdd/x/progress.md\nsrc/a.ts\n'), [
+    '.artideck/sdd/x/progress.md',
+    'src/a.ts',
+  ])
 })
 
 test('parseChangedPaths: 去重与空白行', () => {
@@ -71,7 +90,7 @@ test('changedPaths: 两次 git 调用都带 core.quotePath=false', () => {
     calls.push(args)
     return args[2] === 'diff' ? 'src/a.ts\ndocs/插件开发指南.md\n' : 'tla/反例.cfg\n'
   }
-  const paths = changedPaths('/fake-checkout', { git })
+  const paths = changedPaths('/fake-checkout', { git, base: 'fakebase' })
   assert.equal(calls.length, 2)
   for (const args of calls) {
     assert.deepEqual(args.slice(0, 2), ['-c', 'core.quotePath=false'])
@@ -81,10 +100,39 @@ test('changedPaths: 两次 git 调用都带 core.quotePath=false', () => {
 
 test('changedPaths: 工作树改动 + 未跟踪文件都算改动', () => {
   const git = (args) => (args[2] === 'diff' ? 'src/a.ts\n' : 'tools/agent-rules/new.mjs\n')
-  assert.deepEqual(changedPaths('/fake-checkout', { git }), [
+  assert.deepEqual(changedPaths('/fake-checkout', { git, base: 'fakebase' }), [
     'src/a.ts',
     'tools/agent-rules/new.mjs',
   ])
+})
+
+test('changedPaths: 提交后仍校验（diff 基于 base 而非 HEAD）', () => {
+  const calls = []
+  const git = (args) => {
+    calls.push(args)
+    if (args[2] === 'merge-base' && args[4] === '@{upstream}') return 'base1\n'
+    if (args[2] === 'diff') return 'src/committed.ts\nsrc/worktree.ts\n'
+    return ''
+  }
+  const paths = changedPaths('/fake-checkout', { git })
+  const diffArgs = calls.find((a) => a[2] === 'diff')
+  assert.ok(diffArgs.includes('base1'), 'diff 必须针对 merge-base')
+  assert.ok(!diffArgs.includes('HEAD'), '提交后的改动不能被 git diff HEAD 漏掉')
+  assert.deepEqual(paths, ['src/committed.ts', 'src/worktree.ts'])
+})
+
+test('resolveBase: 无上游时退回 HEAD~1，浅仓库退回空树', () => {
+  // resolveBase 收到的是「已剥掉 -c 前缀」的 run，参数从 [0] 开始。
+  const withParent = (args) => {
+    if (args[0] === 'merge-base') throw new Error('no upstream')
+    if (args[0] === 'rev-parse') return 'parent1\n'
+    return ''
+  }
+  assert.equal(resolveBase(withParent), 'parent1')
+  const rootsOnly = () => {
+    throw new Error('no ref')
+  }
+  assert.equal(resolveBase(rootsOnly), EMPTY_TREE)
 })
 
 test('PATH_CHECKS: 每个映射的检查名都在 COMMANDS 里', () => {

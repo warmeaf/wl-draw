@@ -109,7 +109,7 @@ export function useCanvasEvents(
     const currentTool = store.currentTool
     try {
       const plugin = await pluginRegistry.getByType(currentTool)
-      if (!plugin || !plugin.capabilities?.handlesDrag) return
+      if (!plugin?.capabilities?.handlesDrag) return
 
       const pageBounds = dragEvent.getPageBounds()
       if (pageBounds) {
@@ -133,7 +133,7 @@ export function useCanvasEvents(
     const currentTool = store.currentTool
     try {
       const plugin = await pluginRegistry.getByType(currentTool)
-      if (!plugin || !plugin.capabilities?.handlesDragEnd) return false
+      if (!plugin?.capabilities?.handlesDragEnd) return false
 
       const canFinish = await pluginRegistry.executeHook('beforeDrawingFinish', {
         toolType: currentTool,
@@ -256,7 +256,7 @@ export function useCanvasEvents(
 
     try {
       const plugin = await pluginRegistry.getByType(currentTool)
-      if (!plugin || !plugin.capabilities?.handlesTap) return
+      if (!plugin?.capabilities?.handlesTap) return
 
       const objectCountBefore = canvasSession.registry.size
 
@@ -356,7 +356,7 @@ export function useCanvasEvents(
 
       saveDragStartPositions()
 
-      if (!plugin || !plugin.capabilities?.handlesDragStart) return
+      if (!plugin?.capabilities?.handlesDragStart) return
 
       const pageBounds = dragEvent.getPageBounds()
       if (!pageBounds) return

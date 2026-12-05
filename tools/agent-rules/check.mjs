@@ -20,7 +20,6 @@ export const REQUIRED_SCRIPTS = [
   'lint:check',
   'format:check',
   'test',
-  'check:ci',
 ]
 
 export const TOOLCHAIN_FILES = [
@@ -107,7 +106,9 @@ function violation(rule, file, key, message, value) {
   return { rule, file, key, message, ...(value === undefined ? {} : { value }) }
 }
 
-const MARKDOWN_LINK = /\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
+// 链接文字里可能嵌套一层方括号（如 `[![License](badge.svg)](LICENSE)` 徽章），
+// 用 `[^\]]*` 会在内层 `]` 处截断，导致外层真实链接被漏检。
+const MARKDOWN_LINK = /\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
 
 function checkLinks(rule, file, ctx) {
   if (!ctx.exists(file)) return []
@@ -115,7 +116,7 @@ function checkLinks(rule, file, ctx) {
   const dir = path.posix.dirname(file)
   const out = []
   for (const match of content.matchAll(MARKDOWN_LINK)) {
-    const raw = match[1]
+    const raw = match[2]
     if (/^(https?:\/\/|mailto:|#)/.test(raw)) continue
     const target = raw.split('#')[0].replace(/^\.\//, '')
     if (target === '') continue
@@ -206,6 +207,8 @@ export const RULES = [
 ]
 
 // 棘轮：waivers 里的登记项放行，但当前值超过 recorded 仍失败；无豁免的新增违规一律失败。
+// 任何「无法确认」的情形（畸形 waiver、违规没有可比较的 value）都按未豁免处理，
+// 绝不静默丢弃 —— 否则一个 `{}` 就能当永久豁免。
 export function applyRatchet(violations, baseline) {
   const out = []
   for (const v of violations) {
@@ -216,8 +219,47 @@ export function applyRatchet(violations, baseline) {
     }
     const recorded =
       typeof waiver === 'object' && waiver !== null ? Number(waiver.recorded) : Number(waiver)
-    if (Number.isFinite(recorded) && v.value !== undefined && v.value > recorded) {
+    if (!Number.isFinite(recorded) || v.value === undefined) {
+      out.push(v)
+      continue
+    }
+    if (v.value > recorded) {
       out.push({ ...v, message: `${v.message}；棘轮：当前值 ${v.value} 超过登记值 ${recorded}` })
+    }
+  }
+  return out
+}
+
+// 基线自身也要受检：否则往 baseline.json 里手工塞一条 waiver 就能放行任意新违规，
+// 「新增违规一律失败」只是人工闸门。陈旧豁免（已无对应违规）也必须删除，不留死账。
+export function checkBaselineIntegrity(rawViolations, baseline) {
+  const seen = new Map()
+  for (const v of rawViolations) {
+    if (!seen.has(v.rule)) seen.set(v.rule, new Set())
+    seen.get(v.rule).add(v.key)
+  }
+
+  const out = []
+  for (const [rule, entry] of Object.entries(baseline ?? {})) {
+    if (rule.startsWith('_')) continue
+    for (const [key, waiver] of Object.entries(entry?.waivers ?? {})) {
+      const base = 'tools/agent-rules/baseline.json'
+      const shapeOk =
+        typeof waiver === 'object' &&
+        waiver !== null &&
+        Number.isFinite(Number(waiver.recorded)) &&
+        typeof waiver.reason === 'string' &&
+        waiver.reason.trim() !== ''
+      if (!shapeOk) {
+        out.push(
+          violation('baseline-integrity', base, `${rule}#${key}`, `豁免 ${key} 缺少有效的 recorded/reason`, 1)
+        )
+      }
+      if (!seen.get(rule)?.has(key)) {
+        out.push(
+          violation('baseline-integrity', base, `${rule}#${key}#stale`, `陈旧豁免 ${key} 已无对应违规，应删除`, 1)
+        )
+      }
     }
   }
   return out
@@ -226,7 +268,9 @@ export function applyRatchet(violations, baseline) {
 export function runRules(root, ctx = makeContext(root)) {
   const all = []
   for (const rule of RULES) all.push(...rule.run(ctx))
-  return applyRatchet(all, ctx.baseline())
+  const baseline = ctx.baseline()
+  // 基线完整性违规永远不可被豁免，否则它自己就能把自己放行。
+  return [...applyRatchet(all, baseline), ...checkBaselineIntegrity(all, baseline)]
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

@@ -149,7 +149,10 @@ export class CanvasSession {
   }
 
   discardElement(element: CanvasElement): void {
-    this.requireApp().tree.remove(element)
+    // 让元素从它真正的 parent 上移除。tree.remove(element) 只在元素恰好是
+    // app.tree 的直接子节点时有效；被 editor 选中/分组后 parent 会变，
+    // 那次调用会静默失败，图形仍留在画布上。
+    element.remove()
   }
 
   removeElement(id: string): boolean {
@@ -159,7 +162,7 @@ export class CanvasSession {
     }
 
     const app = this.requireApp()
-    app.tree.remove(record.element)
+    record.element.remove()
     app.editor?.cancel()
     this.registry.remove(id)
     return true
@@ -182,7 +185,7 @@ export class CanvasSession {
     }
 
     for (const record of this.registry.all()) {
-      this.appRef.value.tree.remove(record.element)
+      record.element.remove()
     }
     this.appRef.value.editor?.cancel()
     this.registry.clear()

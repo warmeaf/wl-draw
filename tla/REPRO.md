@@ -1,68 +1,52 @@
-# 在线复现
+# 在线复现（修复后）
 
-`FINDINGS.md` 的反例来自穷举模型；这里给出在真实运行环境（浏览器 + IndexedDB + Pinia）里复现它们的方法。**断言的是修复后的正确行为** —— 修复前断言应失败，修复后反转通过。
+`tla/FINDINGS.md` 的反例来自穷举模型；这里给出在真实运行环境（浏览器 + IndexedDB + Pinia）里验证**修复后正确行为**的方法。反例配置（`*_no_queue.cfg` / `*_no_dedup.cfg`）仍由 `bash tla/run.sh` 穷举产生，说明「为什么需要这项保护」。
 
 ## 环境
 
 ```bash
 pnpm install
-pnpm dev        # http://localhost:5173
+pnpm exec playwright test            # 全部 e2e（本机 Chrome）
+pnpm exec playwright test e2e/history.spec.ts
+pnpm exec playwright test e2e/plugins.spec.ts
 ```
 
-浏览器 DevTools → Application → IndexedDB → `wl-draw-history` / `snapshots`。
+`playwright.config.ts` 自动启动 `pnpm dev`；CI 上没有 Chrome，由 workflow 先 `playwright install --with-deps chromium`。浏览器 DevTools → Application → IndexedDB → `wl-draw-history` / `snapshots` 可直接看落库记录。
 
-## 复现 1 — 历史快照乱序覆盖
+## 复现 1 — 历史快照乱序覆盖（已修复）
 
-1. 打开两个标签页 A / B（触发跨标签交错更容易）。
-2. 在 A 的 Console 里连续触发两次画布变更（画两个矩形），B 同时触发一次。
-3. 每次变更都会经 `src/history/persistence.ts:60-76` 的 `$subscribe` 调用 `saveSnapshots`。
-4. 观察 `snapshot:*` 记录的 `metadata.exportedAt` 与 `snapshots` 内容。
+`e2e/history.spec.ts` 在真实浏览器里直接驱动 `src/plugins/utils/indexedDB.ts`：
 
-```js
-// Console 里读取当前持久化内容
-const req = indexedDB.open('wl-draw-history', 1)
-req.onsuccess = () => {
-  const db = req.result
-  const tx = db.transaction('snapshots', 'readonly')
-  tx.objectStore('snapshots').getAll().onsuccess = (e) => {
-    console.log(e.target.result.map((r) => r.key))
-  }
-}
-```
+- **同毫秒双快照**：两个 `exportedAt` 完全相同的快照写入后应读回 2 条。修复前按时间戳当 key 会撞键只剩 1 条。
+- **顺序与覆盖**：写 3 条读回 3 条且顺序不变；再写 1 条读回 1 条、无陈旧残留。
+- **屏蔽 `navigator.locks`**：`addInitScript` 把 `navigator.locks` 置为 `undefined`，写入仍正确。修复前跨标签保护完全依赖这个可选 API。
 
-- **修复前断言（应失败）**：并发变更后，最终落库的版本号可能小于此前已落库的最大版本号。
-- **修复后断言（应通过）**：最终落库版本单调不减；刷新页面后画布与最后一次操作一致。
+修复后的结构：键是 `snapshot:<index>`，`meta` 记录单调 `revision`，所有 put/delete 与读现有 key 都在**同一个 readwrite 事务**里完成。IndexedDB 串行化跨连接的重叠事务，旧写即使后完成也因 `revision` 较低被拒绝。
 
-若浏览器支持 `navigator.locks`，可在 Console 里临时屏蔽它以放大窗口：
+手工放大窗口（DevTools Console）：
 
 ```js
 Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true })
 ```
 
-## 复现 2 — 懒加载插件重复注册
+打开两个标签页 A / B 并发触发多次画布变更，刷新后画布与最后一次操作一致；`snapshot:*` 记录的 `meta.revision` 单调不减。
 
-1. 在 `src/plugins/builtin/index.ts` 的懒加载插件里选一个 id（如 `rect`）。
-2. 在应用启动早期（插件尚未加载）并发发起两次解析：
+## 复现 2 — 懒加载插件重复注册 / 循环依赖挂死（已修复）
 
-```js
-import { pluginRegistry } from '@/plugins/registry'
-const [a, b] = await Promise.all([
-  pluginRegistry.getByType('rect'),
-  pluginRegistry.getByType('rect'),
-])
-console.log(pluginRegistry.getAllMetadata().filter((m) => m.id === 'rect').length)
-```
+`e2e/plugins.spec.ts` 在页面里动态 `import('/src/plugins/registry.ts')` 拿到应用同一个实例：
 
-- **修复前断言（应失败）**：`getAllMetadata()` 中出现两条同 id，或 `metadataCache` 里出现重复注册状态。
-- **修复后断言（应通过）**：恰好一条；`getState(id)` 只有一个状态；卸载后 `getAllMetadata()` 不再返回该 id。
+- **并发加载**：`Promise.all([getByType('rect'), getByType('rect')])` 后 `getAllPluginMetadata()` 里 `rect` 恰好一条（`loadingPromises` 单一在途权威）。
+- **循环依赖**：注册 `cyc-a → cyc-b → cyc-a` 两个懒插件后 `getByType('cyc-a')` 必须被显式 `rejected`，不能永久挂起。修复前两个 load promise 互相等待，任何超时都没有。
+- **快捷键冲突**：注册与懒插件 `KeyR` 冲突的插件必须抛错；修复前只遍历已加载插件、且只 warn。
 
 ## 与模型的对应
 
-| 模型动作 | 真实代码窗口 |
+| 模型动作 | 修复后的真实代码 |
 | --- | --- |
-| `Begin(v)` / `Complete(v)` | `saveSnapshotsNow` 的 `readAllKeys` → `transaction` → `waitForTransaction` |
-| `FailWrite(v)` | IndexedDB 事务 abort 后 `catch` 重抛 |
-| `StartLoad` / `CompleteLoad` | `loadPlugin` 的 `plugins.get(id)` → `await lazyPluginLoader()` → `validatePlugin` |
-| `FailLoad` | loader 抛错 / id 不一致分支 |
+| `Begin(v)` / `Complete(v)` | `saveSnapshotsNow` 的单个 readwrite 事务：`getAll` → 计划 → put/delete → `waitForTransaction` |
+| `NoRegression` | `meta.revision` 单调比较，旧写直接跳过 |
+| `FailWrite(v)` | 事务 abort 后 catch 重抛，错误转成可见提示，不自动重试 |
+| `StartLoad` / `CompleteLoad` | `loadPlugin` 的 `visiting` 环检测 + `loadingPromises` 去重 |
+| `FailLoad` | loader 抛错 / id 不一致分支显式拒绝 |
 
-复现后重跑 `bash tla/run.sh`；全部 4 个配置符合预期才算修复完成。
+改动 `src/history/`、`src/plugins/utils/indexedDB.ts`、`src/plugins/registry.ts` 后，`node tools/agent-rules/verify.mjs` 会自动触发 `bash tla/run.sh`；全部 4 个配置符合预期才算完成。

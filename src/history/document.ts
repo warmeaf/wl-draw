@@ -73,9 +73,11 @@ function isDocumentObject(value: unknown): value is CanvasDocumentObject {
   )
 }
 
-export function isCanvasDocument(value: unknown): value is CanvasDocument {
+type DocumentShape = Omit<CanvasDocument, 'version'> & { version?: string }
+
+// 形状与版本分开校验：旧版记录没有 version 字段，但其余字段一致。
+function hasDocumentShape(value: unknown): value is DocumentShape {
   if (!isRecord(value)) return false
-  if (value.version !== CANVAS_DOCUMENT_VERSION) return false
   if (!isRecord(value.metadata)) return false
 
   const metadata = value.metadata
@@ -87,9 +89,15 @@ export function isCanvasDocument(value: unknown): value is CanvasDocument {
   return value.objects.every(isDocumentObject)
 }
 
+export function isCanvasDocument(value: unknown): value is CanvasDocument {
+  return hasDocumentShape(value) && value.version === CANVAS_DOCUMENT_VERSION
+}
+
 export function migrateCanvasDocument(value: unknown): CanvasDocument | null {
-  if (isCanvasDocument(value)) {
-    return value
+  if (isCanvasDocument(value)) return value
+  // 旧版快照缺 version：补齐即可按当前格式使用，不必丢弃用户画板。
+  if (hasDocumentShape(value) && value.version === undefined) {
+    return { ...value, version: CANVAS_DOCUMENT_VERSION } as CanvasDocument
   }
   return null
 }

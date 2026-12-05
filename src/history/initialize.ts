@@ -6,11 +6,9 @@ export interface InitialHistoryTarget {
 }
 
 /**
- * Seeds the blank canvas as the first history entry.
- *
- * Without this, the first snapshot lands at index 0 and `canUndo`
- * (`currentIndex > 0`) stays false, so the user's first drawing cannot be
- * undone. Existing cached history is never replaced.
+ * Seeds the blank canvas as the first history entry so the user's first
+ * drawing has something to undo (see `canUndo` in stores/history.ts).
+ * Existing cached history is never replaced.
  */
 export function seedInitialSnapshot(
   history: InitialHistoryTarget,

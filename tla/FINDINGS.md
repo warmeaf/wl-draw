@@ -22,17 +22,17 @@
 
 第 7 步 `persisted = 1 < maxPersisted = 2`：**后完成的旧版本覆盖了已写入的新版本**。
 
-真实代码位置：
+真实代码位置（**修复前**，保留作反例定位）：
 
-- `src/plugins/utils/indexedDB.ts:159-170` — `saveSnapshots()` 的 `writeQueue` 与 `navigator.locks.request('wl-draw-history', ...)`
-- `src/plugins/utils/indexedDB.ts:118-157` — `saveSnapshotsNow()` 的 `readAllKeys → transaction → waitForTransaction`
-- `src/history/persistence.ts:60-76` — `$subscribe` 每次 mutation 都触发一次 `saveSnapshots`
+- `src/plugins/utils/indexedDB.ts` — `saveSnapshots()` 的 `writeQueue` 与 `navigator.locks.request('wl-draw-history', ...)`
+- `src/plugins/utils/indexedDB.ts` — `saveSnapshotsNow()` 的 `readAllKeys → transaction → waitForTransaction`（两个独立事务）
+- `src/history/persistence.ts` — `$subscribe` 每次 mutation 都触发一次 `saveSnapshots`
 
-根因：$subscribe 的每次回调各自发起一次异步写入；`readAllKeys` 与事务提交之间的 `await` 窗口允许另一次保存插入。若去掉 `writeQueue`（或浏览器不支持 `navigator.locks` 且并发跨标签），两个写入的完成顺序不再受控，旧快照后写覆盖新快照。
+修复前根因：$subscribe 的每次回调各自发起一次异步写入；`readAllKeys` 与事务提交之间的 `await` 窗口允许另一次保存插入。若去掉 `writeQueue`（或浏览器不支持 `navigator.locks` 且并发跨标签），两个写入的完成顺序不再受控，旧快照后写覆盖新快照。
 
 级别：**高**。刷新页面后会退到更早的画布，用户刚画的对象丢失。
 
-修复建议（让整类竞态在设计上不可能发生）：把决定权收敛成单一写入状态机 —— 保持单一 `writeQueue` + 跨标签 `navigator.locks`，并把「读现有 key → 计算写计划 → 写」改成带单调版本号的追加式写入；这样即使旧写后完成，也会因版本较低被拒绝，而不是靠完成顺序碰运气。本仓库当前已有 `writeQueue` 与 `navigator.locks` 两道保护，`pass` 配置已穷举验证其有效性。
+修复方向（让整类竞态在设计上不可能发生）：把「读现有 key → 计算写计划 → 写」收进同一个事务并改用单调版本号，使旧写后完成也因版本较低被拒绝，而不是靠完成顺序碰运气。**已落地，见文末「修复状态」。**
 
 ## 发现 2 — 懒加载插件重复注册（`NoDuplicateRegistration`）
 
@@ -52,17 +52,26 @@
 
 第 3 步两个并发请求都通过了「尚未注册」检查；第 5 步同一 id 被注册两次。
 
-真实代码位置：
+真实代码位置（**修复前**，保留作反例定位）：
 
-- `src/plugins/registry.ts:680-...` — `loadPlugin(id)`：`this.plugins.get(id)` 检查 → `this.loadingPromises.get(id)` 检查 → `await lazyPluginLoader()` → `validatePlugin` → 注册
+- `src/plugins/registry.ts` — `loadPlugin(id)`：`plugins.get(id)` 检查 → `loadingPromises.get(id)` 检查 → `await lazyPluginLoader()` → `validatePlugin` → 注册
 - `src/plugins/builtin/index.ts` — 懒加载插件的注册表入口
 
-根因：`plugins.get(id)` 返回空与「登记在途 promise」之间隔着 `await`；若无 `loadingPromises` 去重，两个并发 `getByType` / `loadPlugin` 都看到「未注册」，各自执行 loader 且各自通过校验注册，`metadataCache`、快捷键冲突检查、插件状态都会出现重复项。
+修复前根因：`plugins.get(id)` 返回空与「登记在途 promise」之间隔着 `await`；若无 `loadingPromises` 去重，两个并发 `getByType` / `loadPlugin` 都看到「未注册」，各自执行 loader 且各自通过校验注册，`metadataCache`、快捷键冲突检查、插件状态都会出现重复项。此外依赖递归无环检测，循环依赖会让两个 load promise 互相等待挂死。
 
-级别：**中**。产生幽灵插件、快捷键冲突误报、卸载时残留 metadata。
+级别：**中**。产生幽灵插件、快捷键冲突误报、卸载时残留 metadata；循环依赖时永久挂起。
 
-修复建议：保留 `loadingPromises` 作为唯一在途加载权威；把「检查 → 登记 promise → await loader → 注册」做成不可重入的单一状态机，并在注册前再次确认 `plugins` 仍为空。这样重复注册在设计上不可能发生，而不是在发现的那条调用路径上加分支。
+修复方向：保留 `loadingPromises` 作为唯一在途加载权威；把「检查 → 登记 promise → await loader → 注册」做成不可重入的单一状态机，并在注册前用 visiting 集合检测依赖环。这样重复注册与互等挂死在设计上都不可能发生。**已落地，见文末「修复状态」。**
 
 ## 结论
 
-两个反例都发生在**两次 await 之间**，且都是通过「关掉一项保护就露出反例、加上保护就穷举无错」证明保护有效。当前代码已包含这两项保护（`writeQueue` + `navigator.locks`、`loadingPromises`），本目录的作用是把它们变成可穷举、可回归的证据；改动 `src/history/`、`src/plugins/utils/indexedDB.ts`、`src/plugins/registry.ts` 时必须重跑 `bash tla/run.sh`。
+两个反例都发生在**两次 await 之间**，且都是通过「关掉一项保护就露出反例、加上保护就穷举无错」证明保护有效。模型本身长期保留：即使代码已修复，关掉保护仍能出反例，说明「为什么需要这项保护」。
+
+## 修复状态（2026-12-05）
+
+按《软件设计哲学》「定义错误不存在」落地，不再依赖可选的浏览器 API：
+
+- **发现 1**：`src/plugins/utils/indexedDB.ts` 把「读现有 key → 计算写计划 → 写」收进**同一个 readwrite 事务**（IndexedDB 会串行化跨连接的重叠事务），TOCTOU 窗口结构性消失；快照身份改成**数组位置索引**，`exportedAt` 毫秒时间戳不再当 key，同毫秒两次快照不再互相覆盖；新增单调 `revision`，旧写后完成会被拒绝。代码里已无 `navigator.locks`。`src/history/persistence.ts` 的 `$subscribe` 只按 `revision` 变化触发、合并并发写、失败不自动重试（由可见的「重试」控件恢复）。
+- **发现 2**：`src/plugins/pluginLoader.ts` 的 `load()` 先跑 `resolveLoadOrder`（`src/plugins/utils.ts` 的 visiting-set DFS）检测依赖环并显式拒绝，配合 `loadingPromises` 单一在途权威与 3s 超时/取消，杜绝重复注册与 promise 互等挂死；`src/plugins/registry.ts` 已拆成小 facade。
+- **模型与门禁**：`tools/agent-rules/verify.mjs` 的 `PATH_CHECKS` 已把 `src/history/`、`src/plugins/`（整目录，含 `indexedDB.ts`/`registry.ts` 等具体项）映射到 `tla`，改动这些文件会自动重跑 `bash tla/run.sh`；`verify.test.mjs` 有对应回归断言。
+- **浏览器实测**：`e2e/history.spec.ts`（同毫秒双快照、顺序读回、屏蔽 `navigator.locks` 后仍正确）与 `e2e/plugins.spec.ts`（循环依赖被拒、并发加载只注册一条）在真实 Chrome + 真实 IndexedDB 上验证修复后的行为，见 `REPRO.md`。

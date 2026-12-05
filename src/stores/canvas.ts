@@ -94,11 +94,21 @@ export const useCanvasStore = defineStore('canvas', {
         let clonedData: Record<string, unknown> | null = null
 
         if (elementData) {
+          // 克隆失败时宁可丢 data，也不能退回活引用：活引用会随编辑变化，
+          // 让历史快照里存的根本不是当时的状态。
           try {
-            clonedData = JSON.parse(JSON.stringify(elementData)) as Record<string, unknown>
-          } catch (error) {
-            console.error('Failed to clone element data:', error)
-            clonedData = elementData as Record<string, unknown>
+            clonedData = structuredClone(elementData) as Record<string, unknown>
+          } catch {
+            try {
+              clonedData = JSON.parse(JSON.stringify(elementData)) as Record<string, unknown>
+            } catch (error) {
+              errorHandler.handleRuntimeError(
+                '无法复制画布元素数据',
+                error instanceof Error ? error : undefined,
+                { operation: 'toSnapshot' }
+              )
+              clonedData = null
+            }
           }
         }
 

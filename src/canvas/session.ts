@@ -132,8 +132,16 @@ export class CanvasSession {
 
   addElement(type: ElementType, element: CanvasElement, id?: string): CanvasElementRecord {
     const app = this.requireApp()
-    app.tree.add(element)
-    return this.registry.add({ id: id ?? this.createId(type), type, element })
+    // 先登记再挂树：重 id 时 registry.add 抛错，树尚未被改动；挂树失败则
+    // 回滚登记，两处状态永远不会漂移（对应类注释里的 cannot drift）。
+    const record = this.registry.add({ id: id ?? this.createId(type), type, element })
+    try {
+      app.tree.add(element)
+    } catch (error) {
+      this.registry.remove(record.id)
+      throw error
+    }
+    return record
   }
 
   commitElement(type: ElementType, element: CanvasElement, id?: string): CanvasElementRecord {

@@ -1,21 +1,38 @@
 import { migrateCanvasDocument } from '@/history/document'
-import { checkIndexedDBSupport, loadSnapshots, saveSnapshots } from '@/plugins/utils/indexedDB'
+import { checkIndexedDBSupport, loadSnapshotState, saveSnapshots } from '@/plugins/utils/indexedDB'
 import { useHistoryStore } from '@/stores/history'
+import type { HistorySnapshot } from '@/types/history'
 import { errorHandler } from '@/utils/errorHandler'
 
-let stopSubscription: (() => void) | null = null
-
 const PERSISTENCE_ERROR = '历史记录暂时无法读取或保存，本次修改不会自动持久化。请刷新页面重试。'
+
+let installPromise: Promise<boolean> | null = null
+let stopSubscription: (() => void) | null = null
+let lastSavedRevision = -1
+let saveInFlight = false
+let savePending = false
+let pendingSnapshots: HistorySnapshot[] = []
+let pendingRevision = 0
 
 /**
  * Installs IndexedDB persistence for history snapshots.
  *
- * This is a core service, not a tool plugin. It observes the public Pinia
- * subscription instead of replacing the store action. If existing data cannot
- * be read or migrated, persistence is left disabled so a blank canvas cannot
- * overwrite the stored board.
+ * The subscription only reacts to `revision` changes, so writing
+ * `persistenceError` back into the store cannot trigger another full save.
+ * Concurrent save requests are coalesced into one pending write; a failed
+ * write is never retried automatically — recovery is an explicit user action.
  */
-export async function installHistoryCache(): Promise<boolean> {
+export function installHistoryCache(): Promise<boolean> {
+  // 并发安装共享同一个 promise；settled 后清空，使「重试」能真正重跑。
+  if (!installPromise) {
+    installPromise = doInstall().finally(() => {
+      installPromise = null
+    })
+  }
+  return installPromise
+}
+
+async function doInstall(): Promise<boolean> {
   const historyStore = useHistoryStore()
 
   if (!checkIndexedDBSupport()) {
@@ -23,29 +40,24 @@ export async function installHistoryCache(): Promise<boolean> {
     throw new Error('IndexedDB is not supported, history cache was not installed')
   }
 
-  if (stopSubscription !== null) {
-    errorHandler.warn('History cache is already installed, skipping installation')
-    return true
-  }
+  if (stopSubscription !== null) return true
 
   try {
-    const cachedSnapshots = await loadSnapshots()
-    const validSnapshots = cachedSnapshots
+    const state = await loadSnapshotState()
+    const validSnapshots = state.snapshots
       .map((snapshot) => migrateCanvasDocument(snapshot))
-      .filter((snapshot) => snapshot !== null)
+      .filter((snapshot): snapshot is HistorySnapshot => snapshot !== null)
 
-    if (validSnapshots.length !== cachedSnapshots.length) {
+    if (validSnapshots.length !== state.snapshots.length) {
       historyStore.setPersistenceError(PERSISTENCE_ERROR)
       errorHandler.warn(
-        `Ignored ${cachedSnapshots.length - validSnapshots.length} unreadable cached snapshots`
+        `Ignored ${state.snapshots.length - validSnapshots.length} unreadable cached snapshots`
       )
       return false
     }
 
-    if (validSnapshots.length > 0) {
-      historyStore.snapshots = validSnapshots
-      historyStore.currentIndex = validSnapshots.length - 1
-    }
+    // 既有缓存原样恢复，空白画布不会覆盖已存的画板。
+    historyStore.restoreFromCache(validSnapshots, state.revision)
   } catch (error) {
     historyStore.setPersistenceError(PERSISTENCE_ERROR)
     errorHandler.handleRuntimeError(
@@ -57,20 +69,11 @@ export async function installHistoryCache(): Promise<boolean> {
   }
 
   historyStore.setPersistenceError(null)
+  lastSavedRevision = historyStore.revision
   stopSubscription = historyStore.$subscribe(
     (_mutation, state) => {
-      saveSnapshots(state.snapshots)
-        .then(() => {
-          historyStore.setPersistenceError(null)
-        })
-        .catch((error) => {
-          historyStore.setPersistenceError(PERSISTENCE_ERROR)
-          errorHandler.handleRuntimeError(
-            'Failed to cache snapshots to IndexedDB',
-            error instanceof Error ? error : undefined,
-            { operation: 'historySubscription' }
-          )
-        })
+      if (state.revision === lastSavedRevision) return
+      scheduleSave(state.snapshots, state.revision)
     },
     { detached: true, flush: 'post' }
   )
@@ -78,7 +81,50 @@ export async function installHistoryCache(): Promise<boolean> {
   return true
 }
 
+function scheduleSave(snapshots: HistorySnapshot[], revision: number): void {
+  if (saveInFlight) {
+    // 有界合并：多次 mutation 只保留最后一次状态，不排无界队列。
+    savePending = true
+    pendingSnapshots = snapshots
+    pendingRevision = revision
+    return
+  }
+  void runSave(snapshots, revision)
+}
+
+async function runSave(snapshots: HistorySnapshot[], revision: number): Promise<void> {
+  saveInFlight = true
+  let saved = false
+  try {
+    await saveSnapshots(snapshots, revision)
+    lastSavedRevision = revision
+    saved = true
+    useHistoryStore().setPersistenceError(null)
+  } catch (error) {
+    useHistoryStore().setPersistenceError(PERSISTENCE_ERROR)
+    errorHandler.handleRuntimeError(
+      'Failed to cache snapshots to IndexedDB',
+      error instanceof Error ? error : undefined,
+      { operation: 'historySubscription' }
+    )
+  } finally {
+    saveInFlight = false
+    // 只在成功后消费合并的写；失败不自动重试，由用户点「重试」恢复。
+    if (savePending && saved) {
+      savePending = false
+      const nextSnapshots = pendingSnapshots
+      const nextRevision = pendingRevision
+      void runSave(nextSnapshots, nextRevision)
+    } else {
+      savePending = false
+    }
+  }
+}
+
 export function uninstallHistoryCache(): void {
   stopSubscription?.()
   stopSubscription = null
+  savePending = false
+  saveInFlight = false
+  lastSavedRevision = -1
 }

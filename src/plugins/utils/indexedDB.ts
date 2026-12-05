@@ -1,8 +1,16 @@
 /**
- * IndexedDB utility functions for history persistence.
+ * IndexedDB persistence for history snapshots.
  *
- * Snapshots are stored one record per history entry. The legacy single-record
- * array format is read transparently and removed on the first save.
+ * Identity is the snapshot's position in the history array, never a wall-clock
+ * timestamp: two snapshots created in the same millisecond used to collide on
+ * `snapshot:<exportedAt>` and silently overwrite each other.
+ *
+ * Correctness does not depend on `navigator.locks`. The whole
+ * "read existing keys -> compute plan -> apply puts/deletes" runs inside ONE
+ * readwrite transaction; IndexedDB serializes overlapping readwrite
+ * transactions across connections, so two tabs cannot interleave a read and
+ * a write. That removes the TOCTOU window by construction rather than by an
+ * optional browser API.
  */
 
 import type { HistorySnapshot } from '@/types/history'
@@ -13,37 +21,31 @@ const DB_VERSION = 1
 const STORE_NAME = 'snapshots'
 const LEGACY_SNAPSHOTS_KEY = 'snapshots'
 const SNAPSHOT_KEY_PREFIX = 'snapshot:'
+const META_KEY = 'meta'
 
 interface StoredSnapshot {
   key: string
+  index: number
   snapshot: HistorySnapshot
   exportedAt: string
 }
 
-export interface SnapshotWritePlan {
-  puts: StoredSnapshot[]
-  deletes: string[]
+interface MetaRecord {
+  key: typeof META_KEY
+  revision: number
+}
+
+export interface SnapshotState {
+  snapshots: HistorySnapshot[]
+  revision: number
+}
+
+function snapshotKey(index: number): string {
+  return `${SNAPSHOT_KEY_PREFIX}${index}`
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object'
-}
-
-export function planSnapshotWrites(
-  existingKeys: ReadonlySet<string>,
-  snapshots: readonly HistorySnapshot[]
-): SnapshotWritePlan {
-  const desired: StoredSnapshot[] = snapshots.map((snapshot) => ({
-    key: `${SNAPSHOT_KEY_PREFIX}${snapshot.metadata.exportedAt}`,
-    snapshot,
-    exportedAt: snapshot.metadata.exportedAt,
-  }))
-  const desiredKeys = new Set(desired.map((entry) => entry.key))
-
-  return {
-    puts: desired.filter((entry) => !existingKeys.has(entry.key)),
-    deletes: Array.from(existingKeys).filter((key) => !desiredKeys.has(key)),
-  }
 }
 
 export function checkIndexedDBSupport(): boolean {
@@ -70,8 +72,7 @@ export function openDatabase(): Promise<IDBDatabase> {
     request.onupgradeneeded = (event) => {
       const db = (event.target as IDBOpenDBRequest).result
       if (!db.objectStoreNames.contains(STORE_NAME)) {
-        const store = db.createObjectStore(STORE_NAME, { keyPath: 'key' })
-        store.createIndex('timestamp', 'timestamp', { unique: false })
+        db.createObjectStore(STORE_NAME, { keyPath: 'key' })
       }
     }
   })
@@ -83,16 +84,6 @@ function readAllRecords(db: IDBDatabase): Promise<unknown[]> {
     const request = transaction.objectStore(STORE_NAME).getAll()
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(new Error(`Failed to read snapshots: ${request.error?.message}`))
-  })
-}
-
-function readAllKeys(db: IDBDatabase): Promise<string[]> {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction([STORE_NAME], 'readonly')
-    const request = transaction.objectStore(STORE_NAME).getAllKeys()
-    request.onsuccess = () => resolve(request.result.map((key) => String(key)))
-    request.onerror = () =>
-      reject(new Error(`Failed to read snapshot keys: ${request.error?.message}`))
   })
 }
 
@@ -110,37 +101,59 @@ function isStoredSnapshot(value: unknown): value is StoredSnapshot {
   return (
     typeof value.key === 'string' &&
     value.key.startsWith(SNAPSHOT_KEY_PREFIX) &&
+    typeof value.index === 'number' &&
     typeof value.exportedAt === 'string' &&
     isRecord(value.snapshot)
   )
 }
 
+function isMetaRecord(value: unknown): value is MetaRecord {
+  return isRecord(value) && value.key === META_KEY && typeof value.revision === 'number'
+}
+
+// 同一标签内串行化，避免把同一份状态重复排进队列；正确性不依赖它。
 let writeQueue: Promise<void> = Promise.resolve()
 
-async function saveSnapshotsNow(snapshots: HistorySnapshot[]): Promise<void> {
+async function saveSnapshotsNow(snapshots: HistorySnapshot[], revision?: number): Promise<void> {
   const db = await openDatabase()
   try {
-    const existingKeys = new Set(await readAllKeys(db))
-    const plan = planSnapshotWrites(existingKeys, snapshots)
-    if (plan.puts.length === 0 && plan.deletes.length === 0) {
-      return
-    }
-
     const transaction = db.transaction([STORE_NAME], 'readwrite')
     const store = transaction.objectStore(STORE_NAME)
 
-    try {
-      // Put first so a serialization failure cannot delete the legacy record.
-      for (const entry of plan.puts) {
-        const plainSnapshot = JSON.parse(JSON.stringify(entry.snapshot)) as HistorySnapshot
-        store.put({ ...entry, snapshot: plainSnapshot })
+    // 所有请求都在 getAll 的 onsuccess 回调里发出，不跨 await：IDB 事务一旦
+    // 让出任务就会自动提交，await 之后再 put 会落到已失效的事务上。
+    const request = store.getAll()
+    request.onsuccess = () => {
+      const records = request.result as unknown[]
+      const existingKeys = new Set(records.filter(isRecord).map((record) => String(record.key)))
+      const storedRevision = records.find(isMetaRecord)?.revision ?? 0
+      const nextRevision = revision ?? storedRevision + 1
+
+      // 单调递增版本号：旧写后完成也因版本较低被拒绝，而不是靠完成顺序碰运气。
+      if (revision !== undefined && revision <= storedRevision) return
+
+      const desiredKeys = new Set(snapshots.map((_, index) => snapshotKey(index)))
+      for (const key of existingKeys) {
+        if (key === META_KEY) continue
+        if (
+          key === LEGACY_SNAPSHOTS_KEY ||
+          (key.startsWith(SNAPSHOT_KEY_PREFIX) && !desiredKeys.has(key))
+        ) {
+          store.delete(key)
+        }
       }
-      for (const key of plan.deletes) {
-        store.delete(key)
+
+      for (const [index, snapshot] of snapshots.entries()) {
+        const plainSnapshot = JSON.parse(JSON.stringify(snapshot)) as HistorySnapshot
+        const entry: StoredSnapshot = {
+          key: snapshotKey(index),
+          index,
+          snapshot: plainSnapshot,
+          exportedAt: snapshot.metadata.exportedAt,
+        }
+        store.put(entry)
       }
-    } catch (error) {
-      transaction.abort()
-      throw error
+      store.put({ key: META_KEY, revision: nextRevision } satisfies MetaRecord)
     }
 
     await waitForTransaction(transaction)
@@ -156,37 +169,40 @@ async function saveSnapshotsNow(snapshots: HistorySnapshot[]): Promise<void> {
   }
 }
 
-export function saveSnapshots(snapshots: HistorySnapshot[]): Promise<void> {
-  const run = () => {
-    if (typeof navigator !== 'undefined' && navigator.locks?.request) {
-      return navigator.locks.request('wl-draw-history', () => saveSnapshotsNow(snapshots))
-    }
-    return saveSnapshotsNow(snapshots)
-  }
-
-  const next = writeQueue.then(run, run)
+/**
+ * Aligns the persisted snapshots with the given full history array.
+ * `revision` is the history store's monotone counter; a write whose revision
+ * is not newer than what is already persisted is dropped.
+ */
+export function saveSnapshots(snapshots: HistorySnapshot[], revision?: number): Promise<void> {
+  const next = writeQueue.then(
+    () => saveSnapshotsNow(snapshots, revision),
+    () => saveSnapshotsNow(snapshots, revision)
+  )
   writeQueue = next.catch(() => {})
   return next
 }
 
-export async function loadSnapshots(): Promise<HistorySnapshot[]> {
+export async function loadSnapshotState(): Promise<SnapshotState> {
   const db = await openDatabase()
   try {
     const records = await readAllRecords(db)
-    const storedSnapshots = records
+    const stored = records
       .filter(isStoredSnapshot)
-      .sort((left, right) => left.exportedAt.localeCompare(right.exportedAt))
+      .sort((left, right) => left.index - right.index)
       .map((record) => record.snapshot)
+    const revision = records.find(isMetaRecord)?.revision ?? 0
 
-    if (storedSnapshots.length > 0) {
-      return storedSnapshots
-    }
+    if (stored.length > 0) return { snapshots: stored, revision }
 
+    // 旧版把所有快照塞进一条 `snapshots` 记录；首次保存时会把它删掉。
     const legacy = records.find(
-      (record): record is { snapshots: unknown } =>
+      (record): record is { key: string; snapshots: unknown } =>
         isRecord(record) && record.key === LEGACY_SNAPSHOTS_KEY && Array.isArray(record.snapshots)
     )
-    return legacy && Array.isArray(legacy.snapshots) ? (legacy.snapshots as HistorySnapshot[]) : []
+    const snapshots =
+      legacy && Array.isArray(legacy.snapshots) ? (legacy.snapshots as HistorySnapshot[]) : []
+    return { snapshots, revision }
   } catch (error) {
     errorHandler.handleRuntimeError(
       'Failed to load snapshots from IndexedDB',
@@ -197,6 +213,10 @@ export async function loadSnapshots(): Promise<HistorySnapshot[]> {
   } finally {
     db.close()
   }
+}
+
+export async function loadSnapshots(): Promise<HistorySnapshot[]> {
+  return (await loadSnapshotState()).snapshots
 }
 
 export async function clearSnapshots(): Promise<void> {

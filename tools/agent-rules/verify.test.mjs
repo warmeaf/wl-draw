@@ -39,6 +39,13 @@ test('computePlan: tla/ 触发模型检查', () => {
   assert.ok(computePlan(['tla/history_persistence.tla']).includes('tla'))
 })
 
+test('computePlan: e2e 用例与 Playwright 配置触发端到端测试', () => {
+  for (const p of ['e2e/smoke.spec.ts', 'playwright.config.ts']) {
+    assert.ok(computePlan([p]).includes('test'), `${p} 改动必须跑 e2e`)
+  }
+  assert.ok(!computePlan(['src/components/Toolbar.vue']).includes('tla'))
+})
+
 test('computePlan: 未映射的路径不额外触发', () => {
   assert.deepEqual(computePlan(['README.md']), ALWAYS_CHECKS)
 })

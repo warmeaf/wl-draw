@@ -1,7 +1,7 @@
 {
   "extends": "./tsconfig.app.json",
   "compilerOptions": {
-    "types": ["vitest/globals", "vite/client"],
+    "types": ["node"],
     "paths": {
       "@/*": ["./src/*"]
     },
@@ -9,13 +9,5 @@
     "resolveJsonModule": true,
     "allowImportingTsExtensions": false
   },
-  "include": [
-    "src/**/*.ts",
-    "src/**/*.tsx",
-    "src/**/*.vue",
-    "tests/**/*.ts",
-    "tests/**/*.tsx",
-    "auto-imports.d.ts",
-    "components.d.ts"
-  ]
+  "include": ["e2e/**/*.ts", "playwright.config.ts", "auto-imports.d.ts", "components.d.ts"]
 }
